@@ -65,11 +65,32 @@ describe('mutate-style-match.mjs 的源码回退保证', () => {
 
     const after = readFileSync(target, 'utf8');
     expect(after).toBe(before);
+
     // 再用 git 交叉验证一次（独立于脚本自己的说法）
-    const gitDiff = execSync('git diff --exit-code -- lib/style-match.ts', {
-      cwd: ROOT, encoding: 'utf8',
-    });
-    expect(gitDiff).toBe('');
+    // ⚠️ 但**包内自包含**要求：解压到 /tmp 后也要能跑 ⇒ 解压目录不是 git 仓库，
+    //    此时跳过 git 交叉验证（内容比对仍然有效），不能让它把整包测试拖红。
+    const inGitRepo = (() => {
+      try {
+        return execSync('git rev-parse --is-inside-work-tree', {
+          cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim() === 'true';
+      } catch { return false; }
+    })();
+
+    if (inGitRepo) {
+      const gitDiff = execSync('git diff --exit-code -- lib/style-match.ts', {
+        cwd: ROOT, encoding: 'utf8',
+      });
+      expect(gitDiff).toBe('');
+    } else {
+      // 非 git 环境（解压包）—— 确认变异脚本没有在源码目录留下临时副本
+      const leftovers = [
+        join(ROOT, 'lib', 'style-match.mutate-tmp.ts'),
+        join(ROOT, 'lib', 'style-match.mutate-tmp.check.ts'),
+        join(ROOT, 'vitest.mutate-tmp.config.ts'),
+      ].filter(f => existsSync(f));
+      expect(leftovers, `残留临时文件: ${leftovers.join(', ')}`).toEqual([]);
+    }
   }, 300_000);
 
   it('变异脚本必须保证异常路径也安全（副本机制 或 try/finally）', () => {
