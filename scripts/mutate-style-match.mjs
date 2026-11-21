@@ -5,12 +5,38 @@
  * 目的：证明 style-match.test.ts 的断言**真能抓住 bug**，
  *      而不是"实现写成什么样测试就断言什么样"。
  * 每个变异必须让测试失败；变异全部回退后测试必须恢复全绿。
+ *
+ * ★★ 关键设计（2026-11-22 工程审计修正）：
+ *   早期版本**直接改真实源码** `lib/style-match.ts` 再回退 —— 有两个真隐患：
+ *     ① 变异途中异常 / Ctrl+C ⇒ **源码停留在被变异的坏状态**（静默损坏）
+ *     ② 若本脚本与 style-match.test.ts **并行**跑 ⇒ 竞态（测试读到的可能是半变异状态）
+ *   现在改为：**在副本上工作** —— 复制实现与测试到 `*.mutate-tmp.*`，
+ *   测试文件的 import 指向副本，真实源码**全程零风险**。
+ *   （副本与原文件同目录 ⇒ `import './style-dna'` 等相对路径仍然有效）
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 
 const TARGET = 'lib/style-match.ts';
+const TEST_TARGET = 'lib/style-match.test.ts';
+// ★ 副本文件**不能**以 .test.ts 结尾 —— 否则会被主 vitest 的
+//   include（lib/**/*.test.ts）收集到，开发者本地并行跑 vitest 时会跑到临时文件。
+//   故用 .check.ts + 独立 vitest 配置来跑它。
+const TMP_IMPL = 'lib/style-match.mutate-tmp.ts';
+const TMP_TEST = 'lib/style-match.mutate-tmp.check.ts';
+const TMP_CONFIG = 'vitest.mutate-tmp.config.ts';
+
 const original = readFileSync(TARGET, 'utf8');
+
+/** 任何退出路径都要清理副本（否则仓库里会留下垃圾文件） */
+function cleanup() {
+  for (const f of [TMP_IMPL, TMP_TEST, TMP_CONFIG]) {
+    try { if (existsSync(f)) rmSync(f); } catch { /* 忽略 */ }
+  }
+}
+process.on('SIGINT', () => { cleanup(); process.exit(130); });
+process.on('SIGTERM', () => { cleanup(); process.exit(143); });
+process.on('uncaughtException', (e) => { cleanup(); console.error(e); process.exit(1); });
 
 // 每个变异：{ 名称, from, to }
 const MUTATIONS = [
@@ -71,7 +97,7 @@ const MUTATIONS = [
 
 function runTests() {
   try {
-    execSync('npx vitest run lib/style-match.test.ts --reporter=dot', {
+    execSync(`npx vitest run --config ${TMP_CONFIG} --reporter=dot`, {
       stdio: 'pipe',
       encoding: 'utf8',
     });
@@ -91,7 +117,7 @@ function runTests() {
  * 没有这个区分，就会把「变异写错了」误报成「测试不行」（或反过来）。
  */
 const PROBE = `
-import { rankCandidateScore, computeStyleMatch } from './lib/style-match.ts';
+import { rankCandidateScore, computeStyleMatch } from './lib/style-match.mutate-tmp.ts';
 import { extractStyleDNA } from './lib/style-dna.ts';
 
 const out: string[] = [];
@@ -121,7 +147,28 @@ function probe() {
   }
 }
 
-console.log('=== 变异注入自检：lib/style-match.ts ===\n');
+console.log('=== 变异注入自检：lib/style-match.ts（跑在副本上，真实源码零风险）===\n');
+
+// 建立副本：实现复制过去，测试文件复制过去并把 import 指向副本
+writeFileSync(TMP_IMPL, original, 'utf8');
+writeFileSync(
+  TMP_TEST,
+  readFileSync(TEST_TARGET, 'utf8').replace(
+    /from '\.\/style-match'/g,
+    "from './style-match.mutate-tmp'"
+  ),
+  'utf8'
+);
+// 独立 vitest 配置：只收副本测试文件（副本名不是 .test.ts，主配置不会误收）
+writeFileSync(
+  TMP_CONFIG,
+  `import { defineConfig } from 'vitest/config';
+export default defineConfig({
+  test: { globals: true, environment: 'node', include: ['${TMP_TEST}'] }
+});
+`,
+  'utf8'
+);
 
 // 0. 基线：未变异时必须全绿
 const baseline = runTests();
@@ -164,13 +211,13 @@ for (const m of MUTATIONS) {
 function coverage(`
     );
   }
-  writeFileSync(TARGET, mutated, 'utf8');
   // 应用附加改动（部分变异需要多处同时改才构成真 bug）
   if (m.extra) {
-    let src = readFileSync(TARGET, 'utf8');
+    let src = mutated;
     for (const e of m.extra) src = src.replace(e.from, e.to);
-    writeFileSync(TARGET, src, 'utf8');
+    mutated = src;
   }
+  writeFileSync(TMP_IMPL, mutated, 'utf8');
 
   // 探针：变异是否真的改变了行为？
   const mutatedProbe = probe();
@@ -187,13 +234,19 @@ function coverage(`
     console.log(`✗ 变异漏网：${m.name}  ← 行为确实变了但测试没抓住`);
     failed.push(m.name);
   }
-  // 每轮结束立即回退
-  writeFileSync(TARGET, original, 'utf8');
+  // 每轮结束立即恢复副本（真实源码从未被碰）
+  writeFileSync(TMP_IMPL, original, 'utf8');
 }
 
-// 最终回退校验
-writeFileSync(TARGET, original, 'utf8');
+// 最终校验：副本恢复到原始内容，且**真实源码逐字节未变**
+writeFileSync(TMP_IMPL, original, 'utf8');
 const after = runTests();
+const realNow = readFileSync(TARGET, 'utf8');
+if (realNow !== original) {
+  cleanup();
+  console.error('\n✗ 真实源码被改动了 —— 副本机制失效');
+  process.exit(1);
+}
 
 console.log('\n=== 结果 ===');
 console.log(`变异总数：${MUTATIONS.length}`);
@@ -207,8 +260,11 @@ if (!after.passed) {
 }
 console.log('✓ 回退后全绿，源码完整');
 
+cleanup();
+
 if (failed.length > 0) {
   console.error('\n漏网变异：\n' + failed.map(f => '  - ' + f).join('\n'));
   process.exit(1);
 }
 console.log('✓ 全部有效变异被抓住 —— 断言有真实检测力');
+console.log('✓ 真实源码全程未被修改（跑在副本上）');

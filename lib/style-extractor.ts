@@ -11,6 +11,8 @@
  *   - 标志性怪癖（"这人爱用但是""这人爱反问开篇"）
  */
 
+import { logger } from './logger';
+
 const OPENROUTER_BASE = 'https://openrouter.ai/api/v1';
 
 export type StyleProfile = {
@@ -159,7 +161,7 @@ export async function extractStyleProfile(
   // 缓存
   profileCache.set(cacheKey, profile);
 
-  console.log(`[style-extractor] extracted profile in ${Date.now() - start}ms using ${model}`);
+  logger.info('style profile extracted', { durationMs: Date.now() - start, model });
   return profile;
 }
 

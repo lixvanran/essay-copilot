@@ -71,7 +71,7 @@ export default function MaterialsPanel({ topic, type: initialType, onPick, onClo
             <div>
               <h2 className="text-lg font-semibold text-ink-800 dark:text-dark-text">📚 素材库</h2>
               <p className="text-xs text-ink-400 dark:text-dark-textSubtle mt-0.5">
-                智能匹配 · 题目："{topic || '(未填)'}"
+                智能匹配 · 题目：&quot;{topic || '(未填)'}&quot;
               </p>
             </div>
             <button
@@ -161,7 +161,7 @@ export default function MaterialsPanel({ topic, type: initialType, onPick, onClo
                         onClick={() => onPick(m)}
                         className="text-[10px] px-2 py-1 bg-ink-800 dark:bg-dark-text text-ink-50 dark:text-dark-bg rounded hover:bg-ink-700 transition"
                       >
-                        引用到"额外要求"
+                        引用到&quot;额外要求&quot;
                       </button>
                     )}
                   </div>

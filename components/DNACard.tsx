@@ -134,7 +134,7 @@ function ProfileView({
           <div className="space-y-1.5">
             {profile.keyPhrases.map((kp, i) => (
               <div key={i} className="text-xs">
-                <span className="text-ink-800 font-medium">"{kp.phrase}"</span>
+                <span className="text-ink-800 font-medium">&quot;{kp.phrase}&quot;</span>
                 <span className="text-ink-500"> — {kp.usage}</span>
               </div>
             ))}

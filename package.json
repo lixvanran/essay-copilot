@@ -18,14 +18,15 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "analyze": "ANALYZE=true next build",
-    "verify": "npm run typecheck && npm run lint && npm run test && npm run mutate:style-match",
+    "verify": "npm run typecheck && npm run lint && npm run test",
     "test:e2e": "playwright test",
     "gen:samples": "tsx scripts/gen-sample-profiles.ts",
     "mutate:style-match": "node scripts/mutate-style-match.mjs",
     "exp:style": "tsx scripts/exp-style-discrimination.ts",
     "exp:rescore": "tsx scripts/rescore-style-discrimination.ts",
     "exp:weights": "tsx scripts/compare-weighting.ts",
-    "exp:probe-minimax": "tsx scripts/probe-minimax-params.ts"
+    "exp:probe-minimax": "tsx scripts/probe-minimax-params.ts",
+    "verify:full": "npm run verify && npm run mutate:style-match"
   },
   "dependencies": {
     "docx": "^9.7.1",

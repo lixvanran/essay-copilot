@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
 
     const dna: StyleDNA = body.dna;
     const profile: StyleProfile | null = body.profile || null;
-    let essay: string = body.essay;
+    const essay: string = body.essay;
     const targetScore: number = body.targetScore || 25;
     const maxIterations: number = body.maxIterations || 3;
     const model: string = body.model || 'moonshotai/kimi-k2';

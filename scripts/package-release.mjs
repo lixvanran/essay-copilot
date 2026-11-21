@@ -10,7 +10,7 @@
  *
  * 用法：node scripts/package-release.mjs [版本号]
  */
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,17 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 const OUT_DIR = '/workspace';
 
-const version = process.argv[2] || JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+const rawVersion = process.argv[2] || JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+
+// ★ 版本号会拼进 shell 命令与文件名 ⇒ 必须白名单校验（2026-11-22 工程审计查出命令注入）
+//   允许：数字、字母、点、横线、下划线（如 0.7.1 / 0.7.1-rc.1）
+const VERSION_RE = /^[0-9A-Za-z._-]{1,32}$/;
+if (!VERSION_RE.test(rawVersion)) {
+  console.error(`✗ 版本号非法：「${rawVersion}」`);
+  console.error('  只允许数字、字母、点、横线、下划线（如 0.7.1、0.7.1-rc.1）');
+  process.exit(1);
+}
+const version = rawVersion;
 const ZIP_NAME = `essay-copilot-v${version}.zip`;
 const ZIP_PATH = join(OUT_DIR, ZIP_NAME);
 
@@ -38,14 +48,22 @@ const EXCLUDE = [
   /^启动.*\.zip$/,
 ];
 
-function sh(cmd) {
-  return execSync(cmd, { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+/**
+ * 执行命令 —— **不经 shell**
+ *
+ * 用 execFileSync 传参数数组，而不是拼 shell 字符串：
+ *   参数里的任何字符都**不会被解释**（没有 shell 就没有注入面）。
+ * ★ 2026-11-22 工程审计：早期版本用 execSync(`cmd ${arg}`)，
+ *   version 参数未校验就拼进去 ⇒ 命令注入。
+ */
+function sh(cmd, args = []) {
+  return execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 }
 
 console.log(`=== 打包 v${version} ===\n`);
 
 // 1. 取 git 跟踪的文件
-let files = sh('git ls-files -z').split('\0').filter(Boolean);
+let files = sh('git', ['ls-files', '-z']).split('\0').filter(Boolean);
 const before = files.length;
 
 // 2. 过滤排除项
@@ -128,7 +146,7 @@ rmSync(tarPath, { force: true });
 //
 // 代价：打包的是 HEAD 快照，所以工作区必须干净 —— 不干净就直接报错，
 // 避免「包里是旧代码、测试是新代码」这种最坑的交付事故。
-const dirty = sh('git status --porcelain').trim();
+const dirty = sh('git', ['status', '--porcelain']).trim();
 if (dirty) {
   console.error('✗ 工作区不干净，拒绝打包（包里会是 HEAD 快照，与工作区不一致）：');
   console.error(dirty.split('\n').slice(0, 10).map(l => '    ' + l).join('\n'));
@@ -158,7 +176,7 @@ print(len(files))
 `;
 const pyPath = join(OUT_DIR, `.packzip-v${version}.py`);
 writeFileSync(pyPath, pyScript, 'utf8');
-const packedCount = sh(`python3 "${pyPath}" "${ZIP_PATH}" "essay-copilot-v${version}" "${fileListPath}"`).trim();
+const packedCount = sh('python3', [pyPath, ZIP_PATH, `essay-copilot-v${version}`, fileListPath]).trim();
 rmSync(pyPath, { force: true });
 rmSync(fileListPath, { force: true });
 
@@ -173,7 +191,7 @@ for n in z.namelist():
 `;
 const listPyPath = join(OUT_DIR, `.ziplist-${version}.py`);
 writeFileSync(listPyPath, listPy, 'utf8');
-const zipList = sh(`python3 "${listPyPath}" "${ZIP_PATH}"`).split('\n').filter(Boolean);
+const zipList = sh('python3', [listPyPath, ZIP_PATH]).split('\n').filter(Boolean);
 rmSync(listPyPath, { force: true });
 const packed = zipList.length;
 

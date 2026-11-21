@@ -18,5 +18,9 @@ playwright/.cache/
 # Git 凭证助手（本地临时，不应提交）
 .git-askpass.sh
 
+# 变异自检的临时副本（脚本正常结束会删，这里是兜底）
+lib/*.mutate-tmp.*
+vitest.mutate-tmp.config.ts
+
 # 实验产物（体积大、可由脚本重生成）
 exp/**/*.tar

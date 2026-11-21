@@ -67,7 +67,8 @@ export default function CompareStep({
   const [history, setHistory] = useState<string[][]>([]);
 
   const currentEssay = segments.join('\n\n');
-  const currentScore = useMemo(() => scoreAITrace(currentEssay, dna), [segments, dna]);
+  // 依赖 currentEssay 本身（它由 segments 派生，但直接依赖更准确，避免 stale）
+  const currentScore = useMemo(() => scoreAITrace(currentEssay, dna), [currentEssay, dna]);
 
   // v0.7.0：风格相似度是服务端算的 —— 内容一旦被改，这个分数就过时
   const [contentEdited, setContentEdited] = useState(false);
@@ -327,7 +328,7 @@ export default function CompareStep({
 
           <div className="mt-6 pt-4 border-t border-ink-100 dark:border-dark-border flex items-center justify-between flex-wrap gap-3">
             <div className="text-xs text-ink-400 dark:text-dark-textSubtle">
-              {currentEssay.length} 字 · {segments.length} 段 · 鼠标悬停段落可"重写这段"
+              {currentEssay.length} 字 · {segments.length} 段 · 鼠标悬停段落可&quot;重写这段&quot;
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <button

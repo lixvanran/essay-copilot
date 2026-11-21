@@ -88,7 +88,7 @@ export default function FavoritesPanel({ onPick, onClose }: Props) {
           ) : favorites.length === 0 ? (
             <div className="text-center text-ink-400 dark:text-dark-textSubtle text-sm py-12">
               还没有收藏的题目
-              <div className="text-xs mt-1">点击右上"+ 添加题目"开始</div>
+              <div className="text-xs mt-1">点击右上&quot;+ 添加题目&quot;开始</div>
             </div>
           ) : (
             <div className="space-y-2">
