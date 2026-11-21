@@ -33,8 +33,11 @@ test.describe('API 输入校验（E2E）', () => {
   test('速率限制：连续打 30 次 /api/score 应被 429', async ({ request }) => {
     let lastStatus = 0;
     const essay = '今天天气真好'.repeat(20);
+    // 用独立 IP —— 否则这个「毒药测试」会把 score 限流桶打满，
+    // 污染后续所有走同一 IP 的测试（v0.7.0 踩过一次）
+    const headers = { 'x-real-ip': '203.0.113.10' };
     for (let i = 0; i < 80; i++) {
-      const res = await request.post('/api/score', { data: { essay } });
+      const res = await request.post('/api/score', { data: { essay }, headers });
       lastStatus = res.status();
       if (lastStatus === 429) break;
     }

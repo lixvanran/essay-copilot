@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { scoreAITrace } from '@/lib/ai-detector';
+import { scoreEssayAgainstDNA } from '@/lib/essay-scoring';
 import type { StyleDNA } from '@/lib/style-dna';
 import { checkRateLimit, RATE_LIMITS, getClientIP, rateLimitHeaders } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
@@ -24,8 +24,8 @@ export async function POST(req: NextRequest) {
     if (essay.length > 50000) {
       return NextResponse.json({ error: 'essay too long (max 50000 chars)' }, { status: 400 });
     }
-    const score = scoreAITrace(essay, dna);
-    return NextResponse.json({ score });
+    const { aiScore, styleMatch } = scoreEssayAgainstDNA(essay, dna);
+    return NextResponse.json({ score: aiScore, styleMatch });
   } catch (e: any) {
     logger.error('score failed', { error: e.message });
     return NextResponse.json({ error: e.message || 'Internal error' }, { status: 500 });

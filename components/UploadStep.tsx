@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import mammoth from 'mammoth';
 import type { StyleDNA } from '@/lib/style-dna';
 import type { StyleProfile } from '@/lib/style-extractor';
+import { SAMPLE_PROFILES } from '@/lib/sample-profiles';
 import { loadAnalysis, saveAnalysis, clearAnalysis, type SavedAnalysis } from '@/lib/storage';
 
 type Props = {
@@ -269,6 +270,30 @@ export default function UploadStep({ mode, onAnalyzed, onPolish }: Props) {
     setError(null);
   };
 
+  /**
+   * 试用示例风格（v0.7.0 冷启动）
+   *
+   * 与「加载示例」的区别：
+   *   - 加载示例：填充文本 → 还要点「开始分析」→ 调 /api/analyze（需要 key、慢）
+   *   - 试用示例：**直接用预计算 DNA** → 秒进、不需要 key
+   *
+   * 诚实标注：这是「别人的文风」，只用于演示；真实效果要上传用户自己的范文。
+   */
+  const trySampleProfile = (profileId: string) => {
+    const p = SAMPLE_PROFILES.find(x => x.id === profileId);
+    if (!p) return;
+    setError(null);
+    const result = {
+      dna: p.dna,
+      profile: null,
+      profileError: null,
+      samples: p.samples
+    };
+    // 持久化 —— 否则刷新页面就丢了
+    saveAnalysis({ ...result, savedAt: Date.now() });
+    onAnalyzed(result);
+  };
+
   return (
     <div className="space-y-6">
       {savedSession && (
@@ -295,6 +320,44 @@ export default function UploadStep({ mode, onAnalyzed, onPolish }: Props) {
           </div>
         </div>
       )}
+
+      {/* v0.7.0 冷启动：没有自己的范文也能立刻试 */}
+      <div className="bg-white dark:bg-dark-surface rounded-2xl p-6 shadow-sm border border-ink-100 dark:border-dark-border">
+        <div className="flex items-baseline justify-between gap-3 mb-1">
+          <h3 className="text-base font-semibold text-ink-800 dark:text-dark-text">
+            ⚡ 试用示例风格
+          </h3>
+          <span className="text-[11px] text-ink-400 dark:text-dark-textSubtle">
+            免 key · 秒进
+          </span>
+        </div>
+        <p className="text-xs text-ink-500 dark:text-dark-textMuted mb-4 leading-relaxed">
+          还没有自己的范文？先挑一种风格试试效果。
+          <br />
+          <span className="text-ink-400 dark:text-dark-textSubtle">
+            这是<span className="font-medium">别人的文风</span>，只用于演示 —— 想要真正「像你」，还得上传你自己的作文。
+          </span>
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {SAMPLE_PROFILES.map(p => (
+            <button
+              key={p.id}
+              onClick={() => trySampleProfile(p.id)}
+              className="text-left p-3 border border-ink-200 dark:border-dark-borderLight rounded-lg hover:border-ink-400 dark:hover:bg-dark-surfaceHover transition"
+            >
+              <div className="text-sm font-medium text-ink-800 dark:text-dark-text mb-1">
+                {p.name}
+              </div>
+              <div className="text-[11px] text-ink-500 dark:text-dark-textMuted leading-relaxed">
+                {p.description}
+              </div>
+              <div className="text-[10px] text-ink-400 dark:text-dark-textSubtle mt-2 font-mono">
+                平均句长 {p.dna.avgSentenceLen} · {p.samples.length} 段样本
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 shadow-sm border border-ink-100 dark:border-dark-border">
         <h2 className="text-2xl font-semibold mb-2">

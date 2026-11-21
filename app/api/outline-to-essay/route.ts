@@ -7,6 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { buildSystemPrompt } from '@/lib/prompts';
+import { scoreEssayAgainstDNA } from '@/lib/essay-scoring';
 import type { StyleDNA } from '@/lib/style-dna';
 import { validateDNA } from '@/lib/style-dna';
 import type { StyleProfile } from '@/lib/style-extractor';
@@ -149,11 +150,13 @@ export async function POST(req: NextRequest) {
       model: data.model || model,
       durationMs: Date.now() - start
     });
+    const finalEssay = essay.replace(/^["「『]+|["」』]+$/g, '').trim();
     return NextResponse.json({
-      essay: essay.replace(/^["「『]+|["」』]+$/g, '').trim(),
+      essay: finalEssay,
       model: data.model || model,
       usage: data.usage || {},
-      durationMs: Date.now() - start
+      durationMs: Date.now() - start,
+      styleMatch: scoreEssayAgainstDNA(finalEssay, dna).styleMatch
     });
   } catch (e: any) {
     logger.error('outline-to-essay failed', { error: e.message });

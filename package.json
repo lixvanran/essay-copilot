@@ -1,6 +1,6 @@
 {
   "name": "zuowen-copilot",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -18,8 +18,10 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "analyze": "ANALYZE=true next build",
-    "verify": "npm run typecheck && npm run lint && npm run test",
-    "test:e2e": "playwright test"
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run mutate:style-match",
+    "test:e2e": "playwright test",
+    "gen:samples": "tsx scripts/gen-sample-profiles.ts",
+    "mutate:style-match": "node scripts/mutate-style-match.mjs"
   },
   "dependencies": {
     "docx": "^9.7.1",
@@ -28,8 +30,7 @@
     "next": "^15.5.29",
     "pdf-lib": "^1.17.1",
     "react": "^19.3.0",
-    "react-dom": "^19.3.0",
-    "tsx": "^4.23.12"
+    "react-dom": "^19.3.0"
   },
   "devDependencies": {
     "@next/bundle-analyzer": "^16.3.8",
@@ -48,6 +49,7 @@
     "postcss": "^8.5.28",
     "prettier": "^3.9.9",
     "tailwindcss": "^3.4.6",
+    "tsx": "^4.23.15",
     "typescript": "^5.5.3",
     "vitest": "^4.1.12"
   },

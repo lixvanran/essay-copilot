@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { StyleDNA } from '@/lib/style-dna';
 import type { StyleProfile } from '@/lib/style-extractor';
 import type { AITraceScore } from '@/lib/ai-detector';
+import type { EssayCandidate } from '@/lib/essay-result';
 import DNACard from '@/components/DNACard';
 import { scoreAITrace } from '@/lib/ai-detector';
 import { addToHistory } from '@/lib/storage';
@@ -34,12 +35,8 @@ type Props = {
   onBack: () => void;
 };
 
-type GenerateResult = {
-  essay: string;
-  model: string;
-  aiScore: AITraceScore;
-  durationMs: number;
-};
+// 共享类型 —— 与 API 返回形状同源（见 lib/essay-result.ts）
+type GenerateResult = EssayCandidate;
 
 const ROLE_LABEL: Record<OutlineParagraph['role'], string> = {
   opening: '开篇',
@@ -116,6 +113,7 @@ export default function OutlineStep({ data, topic, onGenerated, onBack }: Props)
         essay: data.essay,
         model: data.model,
         aiScore,
+        styleMatch: data.styleMatch ?? null,
         durationMs: data.durationMs
       };
       addToHistory({

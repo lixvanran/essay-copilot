@@ -42,6 +42,18 @@ jobs:
       - name: Test with coverage
         run: npm run test:coverage
 
+      - name: Mutation self-check (style-match)
+        # 注入 7 个故意 bug，验证断言真能抓住 —— 没有这一步，
+        # 「测试全绿」可能只是断言写得刚好和实现一致
+        run: npm run mutate:style-match
+
+      - name: Check sample profiles are in sync
+        # 预计算的 DNA 必须与源文本一致，否则用户拿到的示例档案是过期的
+        run: |
+          cp lib/sample-profiles.ts /tmp/sp-before.ts
+          npm run gen:samples
+          diff -q /tmp/sp-before.ts lib/sample-profiles.ts && echo "✓ sample profiles in sync"
+
       - name: Build
         run: npm run build
         env:

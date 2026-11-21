@@ -7,6 +7,9 @@ node_modules
 out
 dist
 
+# 覆盖率报告（测试产物，不应进版本控制）
+coverage/
+
 # E2E 测试产物
 test-results/
 playwright-report/

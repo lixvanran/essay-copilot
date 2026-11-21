@@ -10,6 +10,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { buildSystemPrompt } from '@/lib/prompts';
+import { scoreEssayAgainstDNA } from '@/lib/essay-scoring';
 import type { StyleDNA } from '@/lib/style-dna';
 import { validateDNA } from '@/lib/style-dna';
 import type { StyleProfile } from '@/lib/style-extractor';
@@ -157,11 +158,13 @@ export async function POST(req: NextRequest) {
       model: data.model || model,
       durationMs: Date.now() - start
     });
+    const { styleMatch } = scoreEssayAgainstDNA(polished, dna);
     return NextResponse.json({
       essay: polished,
       model: data.model || model,
       usage: data.usage || {},
-      durationMs: Date.now() - start
+      durationMs: Date.now() - start,
+      styleMatch
     });
   } catch (e: any) {
     logger.error('polish failed', { error: e.message });

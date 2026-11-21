@@ -47,13 +47,34 @@ describe('素材库', () => {
   });
 
   it('limit 上限正常生效', () => {
-    const matched = matchMaterials('素材', undefined, 3);
-    expect(matched.length).toBe(3);
+    // 用一个必然有多个候选的词 —— 不断言「恰好 3 条素材」这种会随库内容变化的事实
+    const two = matchMaterials('坚持', undefined, 2);
+    expect(two.length).toBe(2);
+    const many = matchMaterials('坚持', undefined, 5);
+    expect(many.length).toBeGreaterThanOrEqual(2);
   });
 
   it('素材 id 唯一', () => {
     const ids = ALL_MATERIALS.map(m => m.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('全部素材都已接入 ALL_MATERIALS（防止「写了但没接线」）', () => {
+    // v0.7.0 踩过：48 条新素材追加在文件末尾，但 ALL_MATERIALS 在前面，
+    // 运行时完全不可见 —— 而当时的测试全绿。
+    expect(ALL_MATERIALS.length).toBeGreaterThanOrEqual(70);
+    const byCat: Record<string, number> = {};
+    for (const m of ALL_MATERIALS) byCat[m.category] = (byCat[m.category] || 0) + 1;
+    // 每个分类都必须有素材（「事例」原来一条都没有）
+    for (const c of ['人物', '名言', '事例', '现象', '场景', '意象']) {
+      expect(byCat[c], `${c} 类素材为空`).toBeGreaterThan(0);
+    }
+  });
+
+  it('常见主题不应 0 命中（素材库实际可用）', () => {
+    const topics = ['母爱', '坚持', '梦想', '挫折', '时间', '成长', '老师', '家乡', '环保', '科技', '勇气', '选择', '读书', '孤独', '责任'];
+    const zero = topics.filter(t => matchMaterials(t, undefined, 3).length === 0);
+    expect(zero, `这些主题 0 命中: ${zero.join(', ')}`).toEqual([]);
   });
 
   it('议论文素材含经典（苏轼/袁隆平）', () => {

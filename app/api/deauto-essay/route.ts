@@ -19,6 +19,7 @@ import { validateDNA } from '@/lib/style-dna';
 import type { StyleProfile } from '@/lib/style-extractor';
 import { buildSystemPrompt } from '@/lib/prompts';
 import { scoreAITrace } from '@/lib/ai-detector';
+import { scoreEssayAgainstDNA } from '@/lib/essay-scoring';
 import { checkRateLimit, RATE_LIMITS, getClientIP, rateLimitHeaders } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import { detectInjection } from '@/lib/sanitize';
@@ -197,6 +198,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         essay,
         score,
+        styleMatch: scoreEssayAgainstDNA(essay, dna).styleMatch,
         iterations: 0,
         rewrites: [],
         durationMs: Date.now() - start,
@@ -282,6 +284,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       essay: currentEssay,
       score: finalScore,
+      // 改写会改变文风 → 相似度必须重算，不能沿用改写前的
+      styleMatch: scoreEssayAgainstDNA(currentEssay, dna).styleMatch,
       iterations: logs.length,
       rewrites: logs,
       durationMs: Date.now() - start,

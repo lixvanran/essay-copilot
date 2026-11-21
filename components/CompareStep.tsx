@@ -4,6 +4,9 @@ import { useState, useCallback, useMemo, useEffect } from 'react';
 import type { StyleDNA } from '@/lib/style-dna';
 import type { StyleProfile } from '@/lib/style-extractor';
 import type { AITraceScore } from '@/lib/ai-detector';
+import type { StyleMatchResult } from '@/lib/style-match';
+import type { EssayCandidate } from '@/lib/essay-result';
+import StyleMatchPanel from '@/components/StyleMatchPanel';
 import { scoreAITrace } from '@/lib/ai-detector';
 import { downloadDocx } from '@/lib/docx-export';
 import { downloadMarkdown } from '@/lib/markdown-export';
@@ -15,20 +18,17 @@ type Props = {
   profile?: StyleProfile | null;
   result: GenerateResult;
   alternatives?: GenerateResult[];
+  /** 风格相似度（服务端算；段落被手工改过后可能过时） */
+  styleMatch?: StyleMatchResult | null;
+  onStyleMatchChange?: (m: StyleMatchResult | null) => void;
   topic?: string;
   onRegenerate: () => void;
   onRestart: () => void;
   onPickAlternative?: (idx: number) => void;
 };
 
-type GenerateResult = {
-  essay: string;
-  model: string;
-  aiScore: AITraceScore;
-  durationMs: number;
-  topic?: string;
-  candidates?: GenerateResult[];
-};
+// 共享类型 —— 与 API 返回形状同源（见 lib/essay-result.ts）
+type GenerateResult = EssayCandidate;
 
 const LEVEL_LABEL: Record<AITraceScore['level'], string> = {
   'human-like': '像人写的',
@@ -36,6 +36,14 @@ const LEVEL_LABEL: Record<AITraceScore['level'], string> = {
   'obvious-ai': 'AI 味明显',
   'heavy-ai': 'AI 味很重'
 };
+
+/** 风格相似度分数 → 颜色（与 StyleMatchPanel 同口径） */
+function styleMatchColor(total?: number | null): string {
+  if (total === undefined || total === null) return '#9ca3af';
+  if (total >= 80) return '#10b981';
+  if (total >= 60) return '#f59e0b';
+  return '#f97316';
+}
 
 const LEVEL_COLOR: Record<AITraceScore['level'], string> = {
   'human-like': 'text-emerald-600 bg-emerald-50 border-emerald-200',
@@ -45,7 +53,8 @@ const LEVEL_COLOR: Record<AITraceScore['level'], string> = {
 };
 
 export default function CompareStep({
-  dna, profile, result, alternatives = [], topic, onRegenerate, onRestart, onPickAlternative
+  dna, profile, result, alternatives = [], topic, onRegenerate, onRestart, onPickAlternative,
+  styleMatch, onStyleMatchChange
 }: Props) {
   const [copied, setCopied] = useState(false);
   const [deAutoLoading, setDeAutoLoading] = useState(false);
@@ -59,6 +68,37 @@ export default function CompareStep({
 
   const currentEssay = segments.join('\n\n');
   const currentScore = useMemo(() => scoreAITrace(currentEssay, dna), [segments, dna]);
+
+  // v0.7.0：风格相似度是服务端算的 —— 内容一旦被改，这个分数就过时
+  const [contentEdited, setContentEdited] = useState(false);
+  const [recalculating, setRecalculating] = useState(false);
+  const [localStyleMatch, setLocalStyleMatch] = useState<StyleMatchResult | null>(styleMatch ?? null);
+
+  // 外部传入的 styleMatch 变化时同步（例如切换候选版本）
+  useEffect(() => {
+    setLocalStyleMatch(styleMatch ?? null);
+    setContentEdited(false);
+  }, [styleMatch]);
+
+  const handleRecalculateStyle = useCallback(async () => {
+    setRecalculating(true);
+    try {
+      const res = await fetch('/api/score', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ essay: currentEssay, dna })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '重新评估失败');
+      setLocalStyleMatch(data.styleMatch ?? null);
+      setContentEdited(false);
+      onStyleMatchChange?.(data.styleMatch ?? null);
+    } catch (e: any) {
+      console.error('recalculate style match failed:', e.message);
+    } finally {
+      setRecalculating(false);
+    }
+  }, [currentEssay, dna, onStyleMatchChange]);
 
   const handleSegmentRewrite = useCallback(async (idx: number, instruction: string) => {
     const prev = segments[idx - 1] || '';
@@ -74,6 +114,7 @@ export default function CompareStep({
       if (!res.ok) throw new Error(data.error || '重写失败');
       setHistory(h => [...h.slice(-9), segments]);
       setSegments(s => s.map((seg, i) => i === idx ? data.newSegment : seg));
+      setContentEdited(true);
     } catch (e: any) {
       throw e;
     }
@@ -104,6 +145,7 @@ export default function CompareStep({
       setHistory(h => [...h.slice(-9), segments]);
       // 用新 essay 重新分段
       setSegments(splitIntoSegments(data.essay));
+      setContentEdited(true);
 
       const iterCount = data.iterations || 0;
       setDeAutoProgress(
@@ -124,6 +166,7 @@ export default function CompareStep({
       if (h.length === 0) return h;
       const last = h[h.length - 1];
       setSegments(last);
+      setContentEdited(true);
       return h.slice(0, -1);
     });
   }, []);
@@ -204,15 +247,16 @@ export default function CompareStep({
     }
   };
 
-  // 从 result 中拿到最佳 essay（用于评分预测）
-  const bestEssay = result.candidates?.[0]?.essay || result.essay || '';
+  // 用于评分预测的正文
+  // （原先读 result.candidates?.[0]?.essay —— API 根本不返回 candidates，是死代码）
+  const bestEssay = result.essay || '';
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {scorePredictorOpen && (
         <ScorePredictor
           essay={bestEssay}
-          topic={result.topic}
+          topic={topic}
           onClose={() => setScorePredictorOpen(false)}
         />
       )}
@@ -336,7 +380,7 @@ export default function CompareStep({
         {alternatives.length > 0 && (
           <div className="bg-white dark:bg-dark-surface rounded-2xl p-6 shadow-sm border border-ink-100 dark:border-dark-border">
             <h3 className="text-sm font-medium text-ink-700 dark:text-dark-text mb-3">
-              其他版本（{alternatives.length}） · 分数越低越像你
+              其他版本（{alternatives.length}） · AI 味越低越安全，风格相似度越高越像你
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {alternatives.map((alt, i) => (
@@ -348,7 +392,18 @@ export default function CompareStep({
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-mono text-ink-500 dark:text-dark-textMuted">{alt.model.split('/').pop()}</span>
                     <span className={`text-xs px-1.5 py-0.5 rounded border ${LEVEL_COLOR[alt.aiScore.level]}`}>
-                      {alt.aiScore.total} 分
+                      AI 味 {alt.aiScore.total}
+                    </span>
+                  </div>
+                  {/* 双指标并列：AI 味（越低越安全） + 风格相似度（越高越像你） */}
+                  <div className="flex items-center gap-3 mb-2">
+                    <span className="text-[11px] text-ink-500 dark:text-dark-textMuted">
+                      AI 味 <b className="font-mono">{alt.aiScore.total}</b>
+                    </span>
+                    <span className="text-[11px] text-ink-500 dark:text-dark-textMuted">
+                      风格相似 <b className="font-mono" style={{ color: styleMatchColor(alt.styleMatch?.total) }}>
+                        {alt.styleMatch?.total ?? '—'}
+                      </b>
                     </span>
                   </div>
                   <div className="text-xs text-ink-600 dark:text-dark-textMuted line-clamp-4 leading-relaxed">
@@ -385,6 +440,14 @@ export default function CompareStep({
 
       <div className="space-y-4">
         <ScoreGauge score={currentScore} />
+        {/* 风格相似度与 AI 味分上下排列（都在右栏）——
+            曾试过并排，但右栏只有 1/3 页宽，并排会把两者各压成 1/6，标题都断行 */}
+        <StyleMatchPanel
+          match={localStyleMatch}
+          stale={contentEdited}
+          onRecalculate={handleRecalculateStyle}
+          recalculating={recalculating}
+        />
         <SignalsPanel score={currentScore} />
         {currentScore.flaggedSentences.length > 0 && (
           <FlaggedPanel
@@ -537,7 +600,7 @@ function ScoreGauge({ score }: { score: AITraceScore }) {
             {LEVEL_LABEL[score.level]}
           </div>
           <p className="text-xs text-ink-500 dark:text-dark-textMuted mt-2 leading-relaxed">
-            分数越低越像你本人写的。<br />建议 &lt; 30 较安全。
+            分数越低越像<b>人写的</b>（不是「像你」）。<br />建议 &lt; 30 较安全。
           </p>
         </div>
       </div>
@@ -555,8 +618,10 @@ function SignalsPanel({ score }: { score: AITraceScore }) {
         <SignalBar label="句首重复" value={s.sentenceStartRepeat} max={0.5} invert />
         <SignalBar label="词汇丰富度" value={s.vocabRichness} max={0.6} />
         <SignalBar label="段落可预测" value={s.structurePredictability} max={1} invert />
-        <SignalBar label="文风匹配" value={s.styleConsistency} max={1} />
       </div>
+      {/* 注：v0.6.1 这里的「文风匹配」是 2 维粗算（句长+词汇丰富度），
+          与上方 14 维风格相似度口径不同 —— 两个数字并列会让人困惑，
+          v0.7.0 起改由「风格相似度」面板统一呈现，这里不再重复显示。 */}
       {s.aiWordHits.length > 0 && (
         <div className="mt-3 pt-3 border-t border-ink-100 dark:border-dark-border">
           <div className="text-xs text-ink-500 dark:text-dark-textMuted mb-1.5">命中的 AI 词</div>

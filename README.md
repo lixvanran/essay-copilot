@@ -1,4 +1,4 @@
-# 作文副驾驶 · v0.6.1
+# 作文副驾驶 · v0.7.0
 
 > Not "write the best", but "write the most like you".
 
@@ -8,10 +8,74 @@ AI essay writing that mimics **YOUR** style — not generic AI style.
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![GitHub](https://img.shields.io/badge/GitHub-lixvanran%2Fessay--copilot-black.svg)](https://github.com/lixvanran/essay-copilot)
-[![Tests](https://img.shields.io/badge/tests-159_vitest+%2B13_e2e-brightgreen.svg)]()
-[![Coverage](https://img.shields.io/badge/coverage-73%25-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-200_vitest+%2B18_e2e-brightgreen.svg)]()
+[![Coverage](https://img.shields.io/badge/coverage-75%25-brightgreen.svg)]()
 
 **国区 OpenRouter 优化**：默认走国产模型（Kimi K2 / DeepSeek V3 / Qwen），国区账户也能用。
+
+---
+
+## v0.7.0：让「像你写的」可测量
+
+之前产品一直在说「**写得像你**」，但产品里**没有任何东西能证明它像** —— 只能靠人肉读。
+这一版把主张变成闭环：**可测量 → 可选择 → 可对比**。
+
+### 🎯 风格相似度评分器（核心）
+
+新增 `lib/style-match.ts` —— 对比「你的范文 DNA」与「生成作文 DNA」，**逐维度**给出相似度：
+
+| 维度 | 怎么比 |
+|---|---|
+| 句子长度 / 句长波动 | 相对差（`\|a-b\| / max`），不用绝对差 —— 20 字 vs 21 字比 200 字 vs 21 字更接近 |
+| 第一人称 / 第三人称 / 对话密度 | 有界比例差 |
+| 句式偏好 | 排比 / 对比 / 反问 / 感叹 / 渐进 五项综合 |
+| 修辞密度 | 比喻 / 拟人 / 排比 三项综合 |
+| 标点习惯 | 感叹 / 问号 / 省略号 / 破折号 四项综合 |
+| 句子节奏 | 长短交替 + 句长变化 |
+| 语气温度 / 正式度 | 相对差 |
+| 高频功能词 / 常用连接词 | Jaccard 集合重合度 |
+
+- 每项都给出**人话解释**（「你是 10.9 字，生成的是 19.1 字」），不做黑盒总分
+- 总分 = **等权平均**。刻意不做加权 —— 权重是拍脑袋的，等权更诚实
+- **缺数据的维度会被跳过并标注「未计入总分」**，不静默当 0 分（这是「没测到」和「测到很差」的区别）
+- 附带免责声明：启发式自检，**不等于** AI 检测平台的判定结果
+
+### 🎯 多采样改成双目标排序
+
+以前多采样挑的是「AI 味最低」，现在改成**先按 AI 味档位分层、档内再按风格相似度**：
+
+```
+档位边界取自 ai-detector 已有的 level 分类（<25 / <45 / <65），不是另拍一套阈值
+档位基数间隔 400 > 风格分上限 100 → 跨档位严格不倒挂
+```
+
+即「**既不被判定为 AI，又像我**」—— 两个目标冲突时，先保证前者。
+
+### ⚡ 冷启动：3 套内置示例风格
+
+学生第一次打开往往**没有自己的范文**。现在可以直接点「⚡ 试用示例风格」：
+
+- 3 套：**叙事抒情型 / 朴素直白型 / 文艺感性型**
+- DNA **预计算**（构建时由 `scripts/gen-sample-profiles.ts` 从源文本真实提取），**秒进、不需要 API Key**
+- 源文本刻意避开 AI 高频词 —— 否则示例的 AI 味分比真实用户还高，反而误导
+- UI 上如实标注：**这是「别人的文风」，只用于演示；想要真正「像你」还得上传自己的作文**
+
+### 🐛 顺手修掉的 3 个真 bug
+
+| Bug | 影响 |
+|---|---|
+| **多采样页面白屏** | API 返回 `{essay, score}`，前端读 `alt.model` / `alt.aiScore.level` → 一进多采样就 TypeError。v0.6.1 的 E2E 没覆盖这条路径 |
+| **`result.candidates` 死代码** | API 根本不返回这个字段 |
+| **`result.topic` 永远 undefined** | 评分预测拿不到题目 |
+
+修法不是补字段，而是**消除契约漂移**：类型与转换函数都挪到 `lib/essay-result.ts`，前后端共用 —— 字段名改一处就编译不过。
+
+### 🧪 测试
+
+- 新增 **41 个 vitest**（含 style-match / essay-scoring / essay-result / sample-profiles 四个新文件）
+- **5 个新 Playwright E2E**（风格相似度 API 契约 + 冷启动路径）
+- **变异注入自检**（`npm run mutate:style-match`）：注入 7 个故意 bug，验证断言**真能抓住**；
+  其中 2 个第一版漏网 → 补了精确用例后才抓住。脚本自带**探针**，区分「等价变异」与「真漏网」
 
 ---
 
@@ -76,7 +140,7 @@ AI essay writing that mimics **YOUR** style — not generic AI style.
 - **PDF / Word / Markdown 导出**
 - **Playwright E2E 测试**
 
-### 完整 API 路由（12 个）
+### 完整 API 路由（13 个）
 
 ```
 POST /api/analyze           风格提取
@@ -94,7 +158,9 @@ POST /api/score             AI 评分
 POST /api/set-key           Key 管理
 ```
 
-**全部 12 个路由**：11 个带速率限制（health 除外）、11 个带输入长度校验、8 个 AI 路由带 prompt injection 防护、8 个带结构化日志。
+**全部 13 个路由**：12 个带速率限制（health 除外）、12 个带输入长度校验、8 个 AI 路由带 prompt injection 防护、8 个带结构化日志。
+
+> v0.7.0 起，`/api/score` `/api/generate` `/api/polish` `/api/deauto-essay` `/api/outline-to-essay` 额外返回 `styleMatch`（风格相似度）。
 
 ---
 
@@ -209,8 +275,8 @@ OPENROUTER_API_KEY=sk-or-v1-你的key
 ├── .env.example       ← 环境变量模板
 ├── app/               ← Next.js 代码
 ├── components/        ← React 组件
-├── lib/               ← 文风 DNA / AI 痕迹 / LLM 客户端
-├── scripts/           ← 运维脚本（模型校验 / standalone 准备）
+├── lib/               ← 文风 DNA / AI 痕迹 / LLM 客户端 / 风格相似度
+├── scripts/           ← 运维脚本（模型校验 / standalone 准备 / 变异自检 / 样例生成）
 ├── e2e/               ← Playwright 端到端测试
 └── MVP_PLAN.md        ← 规划文档
 ```
@@ -221,14 +287,24 @@ OPENROUTER_API_KEY=sk-or-v1-你的key
 
 ```bash
 npm install --legacy-peer-deps   # peerDeps 有冲突，必须加这个 flag
-npm run verify                   # typecheck + lint + test 一键验证
+npm run verify                   # typecheck + lint + test + 变异自检 一键验证
 npm run build                    # 生产构建（standalone 输出）
 npm run test:e2e                 # Playwright E2E（会先 build + 准备 standalone）
 npm run test:coverage            # 覆盖率报告
 
+# 变异注入自检：注入 7 个故意 bug，验证断言真能抓住
+npm run mutate:style-match
+
+# 重新生成内置示例风格的预计算 DNA（改样例文本后必须重跑）
+npm run gen:samples
+
 # 校验 fallback chain 里的模型 ID 是否还在 OpenRouter 上
 OPENROUTER_API_KEY=sk-or-v1-xxx node scripts/check-models.mjs
 ```
+
+> **为什么要变异自检**：「测试全绿」可能只是因为断言写得刚好和实现一致。
+> 变异脚本注入故意 bug，看测试会不会红 —— 会红，才说明断言有真实检测力。
+> 脚本自带探针，能区分「等价变异」（行为没变，测试不红是预期的）和「真漏网」。
 
 ---
 

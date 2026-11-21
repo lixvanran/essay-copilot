@@ -13,16 +13,14 @@ import CompareStep from '@/components/CompareStep';
 import Header from '@/components/Header';
 import HistoryPanel from '@/components/HistoryPanel';
 import { loadHistory } from '@/lib/storage';
+import type { EssayCandidate } from '@/lib/essay-result';
+import type { StyleMatchResult } from '@/lib/style-match';
 
 type Step = 'upload' | 'generate' | 'outline' | 'compare';
 type Mode = 'generate' | 'polish';
 
-type GenerateResult = {
-  essay: string;
-  model: string;
-  aiScore: AITraceScore;
-  durationMs: number;
-};
+// 共享类型 —— 与 API 返回形状同源（见 lib/essay-result.ts）
+type GenerateResult = EssayCandidate;
 
 type AnalysisData = {
   dna: StyleDNA;
@@ -73,6 +71,7 @@ export default function Home() {
         essay: json.essay,
         model: json.model,
         aiScore,
+        styleMatch: json.styleMatch ?? null,
         durationMs: json.durationMs
       };
       setResult(r);
@@ -198,6 +197,7 @@ export default function Home() {
               profile={analysis.profile}
               result={result}
               alternatives={alternatives}
+              styleMatch={result.styleMatch ?? null}
               topic={topic}
               onRegenerate={() => setStep('generate')}
               onRestart={handleReset}
@@ -207,7 +207,7 @@ export default function Home() {
         </div>
       </main>
       <footer className="border-t border-ink-100 dark:border-dark-border py-4 text-center text-xs text-ink-400 dark:text-dark-textSubtle">
-        作文副驾驶 · v0.6.1 · 数据仅在本地浏览器，刷新即丢
+        作文副驾驶 · v0.7.0 · 数据仅在本地浏览器，刷新即丢
       </footer>
 
       {/* 历史记录侧栏 */}
@@ -221,6 +221,8 @@ export default function Home() {
             essay: entry.essay,
             model: entry.model,
             aiScore,
+            // 历史条目没有存风格相似度 → 标为「没测到」而非 0 分
+            styleMatch: null,
             durationMs: 0
           });
           setTopic(entry.topic);

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateEssay, generateBestEssay } from '@/lib/llm';
-import { scoreAITrace } from '@/lib/ai-detector';
+import { scoreEssayAgainstDNA } from '@/lib/essay-scoring';
+import { rankCandidateScore } from '@/lib/style-match';
+import { toEssayCandidates } from '@/lib/essay-result';
 import type { StyleDNA } from '@/lib/style-dna';
 import { validateDNA } from '@/lib/style-dna';
 import type { StyleProfile } from '@/lib/style-extractor';
@@ -79,34 +81,42 @@ export async function POST(req: NextRequest) {
     }
 
     if (multiSample) {
-      // 多采样挑 AI 味最低的
+      // 多采样：先按 AI 味档位分层，档内再按「风格像不像你」排序。
+      // 档位边界取自 ai-detector 的 level 分类（<25/<45/<65），不是另拍一套。
       const { best, all } = await generateBestEssay({
         dna, profile, topic, requirements, targetLength, model, apiKey,
         attempts: body.attempts || 3,
-        scorer: (essay) => -scoreAITrace(essay, dna).total
+        scorer: (essay) => {
+          const { aiScore, styleMatch } = scoreEssayAgainstDNA(essay, dna);
+          return rankCandidateScore(aiScore.total, styleMatch?.total ?? 0);
+        }
       });
-      const bestScore = scoreAITrace(best.essay, dna);
-      const allScores = all.map(r => ({ essay: r.essay, score: scoreAITrace(r.essay, dna) }));
+      const bestBundle = scoreEssayAgainstDNA(best.essay, dna);
+      // 用共享转换函数 —— 字段名与前端类型同源，杜绝契约漂移
+      // （v0.6.1 这里返回的是 {essay, score}，前端读 alt.aiScore/alt.model → 多采样白屏）
+      const allScores = toEssayCandidates(all, dna);
       logger.info('generate success (multi-sample)', {
         model: best.model,
         durationMs: best.durationMs,
         attempts: all.length,
-        bestAiScore: bestScore.total
+        bestAiScore: bestBundle.aiScore.total,
+        bestStyleMatch: bestBundle.styleMatch?.total ?? null
       });
       return NextResponse.json({
-        result: { ...best, aiScore: bestScore },
+        result: { ...best, aiScore: bestBundle.aiScore, styleMatch: bestBundle.styleMatch },
         alternatives: allScores
       });
     } else {
       const result = await generateEssay({ dna, profile, topic, requirements, targetLength, model, apiKey });
-      const aiScore = scoreAITrace(result.essay, dna);
+      const { aiScore, styleMatch } = scoreEssayAgainstDNA(result.essay, dna);
       logger.info('generate success', {
         model: result.model,
         durationMs: result.durationMs,
         aiScore: aiScore.total,
+        styleMatch: styleMatch?.total ?? null,
         topicLength: topic.length
       });
-      return NextResponse.json({ result: { ...result, aiScore } });
+      return NextResponse.json({ result: { ...result, aiScore, styleMatch } });
     }
   } catch (e: any) {
     logger.error('generate failed', { error: e.message, stack: e.stack?.slice(0, 500) });

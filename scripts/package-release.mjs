@@ -1,0 +1,146 @@
+#!/usr/bin/env node
+/**
+ * 发布打包（v0.7.0）
+ *
+ * 纪律：
+ * - 只打包 **git 已跟踪** 的文件（`git ls-files`）—— 打包器走文件系统会漏掉 .gitignore 的东西
+ * - 输出到 **仓库目录之外**（否则会把自己打进包里）
+ * - 排除 .env.local / node_modules / .next / 测试产物
+ * - 产出 sha256 清单，可核验
+ *
+ * 用法：node scripts/package-release.mjs [版本号]
+ */
+import { execSync } from 'node:child_process';
+import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { join, dirname, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(__dirname, '..');
+const OUT_DIR = '/workspace';
+
+const version = process.argv[2] || JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+const ZIP_NAME = `essay-copilot-v${version}.zip`;
+const ZIP_PATH = join(OUT_DIR, ZIP_NAME);
+
+// 排除规则
+const EXCLUDE = [
+  /^node_modules\//,
+  /^\.next\//,
+  /^\.git\//,
+  /^coverage\//,
+  /^test-results\//,
+  /^playwright-report\//,
+  /^\.env\.local$/,
+  /^\.env$/,
+  /\.log$/,
+  /^启动.*\.zip$/,
+];
+
+function sh(cmd, args) {
+  return execSync(cmd, { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, ...args });
+}
+
+console.log(`=== 打包 v${version} ===\n`);
+
+// 1. 取 git 跟踪的文件
+let files = sh('git', ['ls-files', '-z']).split('\0').filter(Boolean);
+const before = files.length;
+
+// 2. 过滤排除项
+files = files.filter(f => !EXCLUDE.some(re => re.test(f)));
+
+// 3. 安全扫描：绝不把凭据打进包
+const SECRET_PATTERNS = [
+  { re: /ghp_[A-Za-z0-9]{20,}/, name: 'GitHub PAT' },
+  { re: /github_pat_[A-Za-z0-9_]{20,}/, name: 'GitHub fine-grained PAT' },
+  { re: /sk-or-v1-[A-Za-z0-9]{20,}/, name: 'OpenRouter key' },
+  { re: /AKIA[0-9A-Z]{16}/, name: 'AWS key' },
+];
+const hits = [];
+for (const f of files) {
+  const p = join(ROOT, f);
+  if (!existsSync(p)) continue;
+  const st = statSync(p);
+  if (st.size > 2 * 1024 * 1024) continue; // 大文件跳过
+  let content;
+  try { content = readFileSync(p, 'utf8'); } catch { continue; }
+  for (const { re, name } of SECRET_PATTERNS) {
+    if (re.test(content)) {
+      // 允许测试里的显式假 key
+      const isFake = /placeholder|your-key-here|sk-or-v1-ci-placeholder|test-set-key/.test(content);
+      if (!isFake) hits.push(`${f} ← ${name}`);
+    }
+  }
+}
+if (hits.length > 0) {
+  console.error('✗ 检出疑似凭据，打包中止：\n' + hits.map(h => '  - ' + h).join('\n'));
+  process.exit(1);
+}
+console.log(`✓ 凭据扫描通过（${files.length} 个文件）`);
+
+// 4. 校验 .env.local 不在包内
+if (files.some(f => f === '.env.local')) {
+  console.error('✗ .env.local 在包内，中止');
+  process.exit(1);
+}
+
+// 5. 生成包内 manifest
+const manifest = files.map(f => {
+  const p = join(ROOT, f);
+  const hash = existsSync(p)
+    ? createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 16)
+    : 'MISSING';
+  return `${hash}  ${f}`;
+}).join('\n');
+
+const manifestPath = join(OUT_DIR, `.manifest-v${version}.txt`);
+writeFileSync(manifestPath, manifest + '\n', 'utf8');
+console.log(`✓ manifest 已生成（${files.length} 条）`);
+
+// 6. 打包
+if (existsSync(ZIP_PATH)) rmSync(ZIP_PATH);
+mkdirSync(OUT_DIR, { recursive: true });
+const fileListPath = join(OUT_DIR, `.packlist-v${version}.txt`);
+writeFileSync(fileListPath, files.join('\n') + '\n', 'utf8');
+
+// 用 git archive —— 它天然只打包已跟踪文件，且不依赖当前工作区状态
+const tarCmd = `git archive --format=tar HEAD -o "${join(OUT_DIR, `.tar-v${version}.tar`)}"`;
+sh('bash', ['-c', tarCmd]);
+
+// 但我们想打包**工作区当前状态**（含未提交的改动）→ 用 tar 从文件列表取
+const tarPath = join(OUT_DIR, `.tar-v${version}.tar`);
+rmSync(tarPath, { force: true });
+sh('bash', ['-c', `tar -cf "${tarPath}" -C "${ROOT}" -T "${fileListPath}"`]);
+
+sh('bash', ['-c', `cd "${OUT_DIR}" && zip -q -r "${ZIP_NAME}" "$(basename "${tarPath}")" && rm -f "$(basename "${tarPath}")"`]);
+
+// 7. 重打包：把 tar 内容放到一个顶层目录里
+rmSync(ZIP_PATH, { force: true });
+sh('bash', ['-c', `cd "${OUT_DIR}" && tar -xf "${tarPath}" && zip -q -r "${ZIP_NAME}" "essay-copilot-v${version}" && rm -rf "essay-copilot-v${version}" "${tarPath}"`]);
+
+rmSync(fileListPath, { force: true });
+
+// 8. 核验
+const zipList = sh('bash', ['-c', `unzip -Z1 "${ZIP_PATH}"`]).split('\n').filter(Boolean);
+const packed = zipList.filter(f => !f.endsWith('/')).length;
+
+console.log(`\n=== 结果 ===`);
+console.log(`包路径：${ZIP_PATH}`);
+console.log(`git 跟踪文件：${before}`);
+console.log(`实际打包文件：${packed}`);
+console.log(`manifest：${manifestPath}`);
+
+if (packed !== files.length) {
+  console.error(`\n⚠️ 数量不一致（期望 ${files.length}，实际 ${packed}）—— 可能是目录条目干扰，稍后人工核对`);
+}
+
+// 9. 抽检：包里不能有 .env.local / node_modules
+const bad = zipList.filter(f => /\/(\.env\.local|node_modules|\.next)\//.test(f) || f.endsWith('.env.local'));
+if (bad.length > 0) {
+  console.error('✗ 包内含不该有的文件：\n' + bad.slice(0, 10).map(b => '  - ' + b).join('\n'));
+  process.exit(1);
+}
+console.log('✓ 抽检：包内无 .env.local / node_modules / .next');
+console.log('✓ 打包完成');

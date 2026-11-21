@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import type { StyleDNA } from '@/lib/style-dna';
 import type { StyleProfile } from '@/lib/style-extractor';
-import type { AITraceScore } from '@/lib/ai-detector';
+import type { EssayCandidate } from '@/lib/essay-result';
+import { rankCandidateScore } from '@/lib/style-match';
 import DNACard from '@/components/DNACard';
 import MaterialsPanel from '@/components/MaterialsPanel';
 import FavoritesPanel from '@/components/FavoritesPanel';
@@ -22,12 +23,8 @@ type Props = {
   onBack: () => void;
 };
 
-type GenerateResult = {
-  essay: string;
-  model: string;
-  aiScore: AITraceScore;
-  durationMs: number;
-};
+// 共享类型 —— 与 API 返回形状同源（见 lib/essay-result.ts）
+type GenerateResult = EssayCandidate;
 
 const MODEL_OPTIONS = [
   { value: '', label: '自动 fallback（推荐 · 国产优先）' },
@@ -123,7 +120,17 @@ export default function GenerateStep({ data, onGenerated, onSwitchToOutline, onB
           throw new Error('3 个模型都失败了：' + failures.join(' | '));
         }
 
-        successes.sort((a, b) => a.result.result.aiScore.total - b.result.result.aiScore.total);
+        // 双目标排序：先按 AI 味档位分层，档内再按「像不像你」
+        // （档位边界取自 ai-detector 的 level 分类，不另拍一套）
+        successes.sort((a, b) => {
+          const ra = a.result.result;
+          const rb = b.result.result;
+          return rankCandidateScore(
+            rb.aiScore.total, rb.styleMatch?.total ?? 0
+          ) - rankCandidateScore(
+            ra.aiScore.total, ra.styleMatch?.total ?? 0
+          );
+        });
         const top = successes[0].result.result;
         best = top;
         alternatives = successes.slice(1).map(s => s.result.result);
@@ -150,7 +157,7 @@ export default function GenerateStep({ data, onGenerated, onSwitchToOutline, onB
         best = r;
         if (mode === 'multi' && data.alternatives) {
           alternatives = data.alternatives;
-          setProgress(`✅ 生成 3 篇，挑出 AI 味最低的（${r.aiScore.total} 分）`);
+          setProgress(`✅ 生成 3 篇 · 最佳 AI 味 ${r.aiScore.total} 分 · 风格相似 ${r.styleMatch?.total ?? '—'} 分`);
         } else {
           setProgress(`✅ 生成完成（${r.aiScore.total} 分）`);
         }
@@ -314,7 +321,7 @@ export default function GenerateStep({ data, onGenerated, onSwitchToOutline, onB
         <div>
           <label className="text-sm text-ink-700 dark:text-dark-text block mb-2">生成模式</label>
           <div className="grid grid-cols-3 gap-2">
-            <ModeButton active={mode === 'multi'} onClick={() => setMode('multi')} title="多采样" desc="1 模型 3 篇，挑 AI 味最低" badge="稳" />
+            <ModeButton active={mode === 'multi'} onClick={() => setMode('multi')} title="多采样" desc="1 模型 3 篇，按「AI 味 + 像不像你」双目标挑" badge="稳" />
             <ModeButton active={mode === 'compare'} onClick={() => setMode('compare')} title="多模型对比" desc="DeepSeek/Qwen/Kimi 同时跑" badge="推荐" />
             <ModeButton active={mode === 'single'} onClick={() => setMode('single')} title="单篇" desc="1 模型 1 篇，最快" badge="快" />
           </div>
