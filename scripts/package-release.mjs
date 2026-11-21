@@ -38,14 +38,14 @@ const EXCLUDE = [
   /^启动.*\.zip$/,
 ];
 
-function sh(cmd, args) {
-  return execSync(cmd, { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, ...args });
+function sh(cmd) {
+  return execSync(cmd, { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 }
 
 console.log(`=== 打包 v${version} ===\n`);
 
 // 1. 取 git 跟踪的文件
-let files = sh('git', ['ls-files', '-z']).split('\0').filter(Boolean);
+let files = sh('git ls-files -z').split('\0').filter(Boolean);
 const before = files.length;
 
 // 2. 过滤排除项
@@ -58,6 +58,16 @@ const SECRET_PATTERNS = [
   { re: /sk-or-v1-[A-Za-z0-9]{20,}/, name: 'OpenRouter key' },
   { re: /AKIA[0-9A-Z]{16}/, name: 'AWS key' },
 ];
+// 明显是假 key 的形态（逐个 key 判定，不看整个文件 ——
+// 否则「文件里恰好提到 placeholder」就会把真 key 洗白）
+const FAKE_KEY = [
+  /^sk-or-v1-(test|updated|ci|placeholder|demo|example|fake|mock|your)/i,
+  /^sk-or-v1-[a-z]{4,}$/i,          // 全小写单词
+  /^ghp_xxx/i,
+  /example|placeholder|your-key|dummy/i,
+];
+const isFakeKey = (k) => FAKE_KEY.some(re => re.test(k));
+
 const hits = [];
 for (const f of files) {
   const p = join(ROOT, f);
@@ -67,10 +77,10 @@ for (const f of files) {
   let content;
   try { content = readFileSync(p, 'utf8'); } catch { continue; }
   for (const { re, name } of SECRET_PATTERNS) {
-    if (re.test(content)) {
-      // 允许测试里的显式假 key
-      const isFake = /placeholder|your-key-here|sk-or-v1-ci-placeholder|test-set-key/.test(content);
-      if (!isFake) hits.push(`${f} ← ${name}`);
+    const m = content.match(new RegExp(re.source, 'g'));
+    if (!m) continue;
+    for (const key of m) {
+      if (!isFakeKey(key)) hits.push(`${f} ← ${name}（${key.slice(0, 12)}…）`);
     }
   }
 }
@@ -105,25 +115,34 @@ mkdirSync(OUT_DIR, { recursive: true });
 const fileListPath = join(OUT_DIR, `.packlist-v${version}.txt`);
 writeFileSync(fileListPath, files.join('\n') + '\n', 'utf8');
 
-// 用 git archive —— 它天然只打包已跟踪文件，且不依赖当前工作区状态
-const tarCmd = `git archive --format=tar HEAD -o "${join(OUT_DIR, `.tar-v${version}.tar`)}"`;
-sh('bash', ['-c', tarCmd]);
-
-// 但我们想打包**工作区当前状态**（含未提交的改动）→ 用 tar 从文件列表取
+// 用 tar 从**文件列表**取 —— 打包的是工作区当前状态（含未提交改动），
+// 而不是 HEAD（HEAD 会漏掉刚改但没提交的东西）
 const tarPath = join(OUT_DIR, `.tar-v${version}.tar`);
 rmSync(tarPath, { force: true });
-sh('bash', ['-c', `tar -cf "${tarPath}" -C "${ROOT}" -T "${fileListPath}"`]);
+// 7. 打包
+//
+// 用 git archive 而非 tar/zip 手搓：
+//   - 天然只打包 git 跟踪的文件（与前面的 git ls-files 清单一致）
+//   - --prefix 直接给出顶层目录，解压后不会满地散文件
+//   - 避开 tar 的「前导 / 被剥离」这个坑
+//
+// 代价：打包的是 HEAD 快照，所以工作区必须干净 —— 不干净就直接报错，
+// 避免「包里是旧代码、测试是新代码」这种最坑的交付事故。
+const dirty = sh('git status --porcelain').trim();
+if (dirty) {
+  console.error('✗ 工作区不干净，拒绝打包（包里会是 HEAD 快照，与工作区不一致）：');
+  console.error(dirty.split('\n').slice(0, 10).map(l => '    ' + l).join('\n'));
+  console.error('\n  先提交改动，或用 git stash 后再打包。');
+  process.exit(1);
+}
 
-sh('bash', ['-c', `cd "${OUT_DIR}" && zip -q -r "${ZIP_NAME}" "$(basename "${tarPath}")" && rm -f "$(basename "${tarPath}")"`]);
-
-// 7. 重打包：把 tar 内容放到一个顶层目录里
 rmSync(ZIP_PATH, { force: true });
-sh('bash', ['-c', `cd "${OUT_DIR}" && tar -xf "${tarPath}" && zip -q -r "${ZIP_NAME}" "essay-copilot-v${version}" && rm -rf "essay-copilot-v${version}" "${tarPath}"`]);
+sh(`git archive --format=zip --prefix="essay-copilot-v${version}/" -o "${ZIP_PATH}" HEAD`);
 
 rmSync(fileListPath, { force: true });
 
 // 8. 核验
-const zipList = sh('bash', ['-c', `unzip -Z1 "${ZIP_PATH}"`]).split('\n').filter(Boolean);
+const zipList = sh(`unzip -Z1 "${ZIP_PATH}"`).split('\n').filter(Boolean);
 const packed = zipList.filter(f => !f.endsWith('/')).length;
 
 console.log(`\n=== 结果 ===`);
