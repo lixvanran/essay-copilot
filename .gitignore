@@ -17,3 +17,6 @@ playwright/.cache/
 
 # Git 凭证助手（本地临时，不应提交）
 .git-askpass.sh
+
+# 实验产物（体积大、可由脚本重生成）
+exp/**/*.tar

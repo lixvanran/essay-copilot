@@ -1,0 +1,28 @@
+{
+  "model": "MiniMax-M3",
+  "endpoint": "https://api.minimax.chat/v1/text/chatcompletion_v2",
+  "topic": "窗边",
+  "repeats": 3,
+  "profiles": [
+    {
+      "id": "narrative",
+      "name": "叙事抒情型",
+      "dnaChars": 922,
+      "avgSentenceLen": 19
+    },
+    {
+      "id": "plain",
+      "name": "朴素直白型",
+      "dnaChars": 427,
+      "avgSentenceLen": 10.9
+    },
+    {
+      "id": "literary",
+      "name": "文艺感性型",
+      "dnaChars": 555,
+      "avgSentenceLen": 19.1
+    }
+  ],
+  "startedAt": "2026-11-21T16:07:07.895Z",
+  "requestTimeoutMs": 120000
+}

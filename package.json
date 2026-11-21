@@ -1,6 +1,6 @@
 {
   "name": "zuowen-copilot",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -21,7 +21,11 @@
     "verify": "npm run typecheck && npm run lint && npm run test && npm run mutate:style-match",
     "test:e2e": "playwright test",
     "gen:samples": "tsx scripts/gen-sample-profiles.ts",
-    "mutate:style-match": "node scripts/mutate-style-match.mjs"
+    "mutate:style-match": "node scripts/mutate-style-match.mjs",
+    "exp:style": "tsx scripts/exp-style-discrimination.ts",
+    "exp:rescore": "tsx scripts/rescore-style-discrimination.ts",
+    "exp:weights": "tsx scripts/compare-weighting.ts",
+    "exp:probe-minimax": "tsx scripts/probe-minimax-params.ts"
   },
   "dependencies": {
     "docx": "^9.7.1",

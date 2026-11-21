@@ -209,6 +209,65 @@ describe('computeStyleMatch', () => {
     expect(typeof r.total).toBe('number');
     expect(Number.isFinite(r.total)).toBe(true);
   });
+
+  // ============================================================
+  // 以下三条是 v0.7.0 真实数据实验暴露出来的**指标缺陷**（2026-11-22）
+  // 装置：MiniMax-M3 真实生成 40 篇作文，跨 3 套档案互比
+  // ============================================================
+
+  it('【缺陷1·已修】语气温度：符号微小时不能直接归零', () => {
+    // 缺陷：toneScore 实际值域很小（-0.1~0.1），却用相对差
+    //       → 档案 -0.1 vs 生成 +0.1 时，1 - 0.2/0.1 = -1 → clamp 到 0
+    // 实测：真实生成的三组里「语气温度」相似度全是 0%
+    const user = { ...PLAIN_DNA, toneScore: -0.1 };
+    const gen = { ...PLAIN_DNA, toneScore: 0.1 };
+    const sim = computeStyleMatch(user, gen).dimensions.find(d => d.key === 'tone')!.similarity;
+    expect(sim).toBeGreaterThan(0.5);
+  });
+
+  it('【缺陷1·已修】语气温度：完全相反时仍应接近 0', () => {
+    const user = { ...PLAIN_DNA, toneScore: -1 };
+    const gen = { ...PLAIN_DNA, toneScore: 1 };
+    const sim = computeStyleMatch(user, gen).dimensions.find(d => d.key === 'tone')!.similarity;
+    expect(sim).toBeLessThan(0.2);
+  });
+
+  it('【缺陷1·已修】语气温度：完全相同应满分', () => {
+    const user = { ...PLAIN_DNA, toneScore: -0.05 };
+    const gen = { ...PLAIN_DNA, toneScore: -0.05 };
+    const sim = computeStyleMatch(user, gen).dimensions.find(d => d.key === 'tone')!.similarity;
+    expect(sim).toBe(1);
+  });
+
+  it('【缺陷2·已修】高频功能词：档案的特征词全覆盖时应满分（不能被并集稀释）', () => {
+    // 缺陷：用 Jaccard（交集/并集），但档案 12 词 vs 作文 20 词
+    //       → 档案词全被覆盖也只有 12/20 = 60%，系统性偏低
+    // 实测：真实生成里「高频功能词」只有 36-42%
+    const userWords = Array.from({ length: 12 }, (_, i) => ({ word: `w${i}`, pos: 'x', freq: 1 }));
+    const genWords = Array.from({ length: 20 }, (_, i) => ({ word: `w${i}`, pos: 'x', freq: 1 }));
+    const user = { ...PLAIN_DNA, topFunctionalWords: userWords };
+    const gen = { ...PLAIN_DNA, topFunctionalWords: genWords };
+    const sim = computeStyleMatch(user, gen).dimensions.find(d => d.key === 'functionalWords')!.similarity;
+    expect(sim).toBe(1);
+  });
+
+  it('【缺陷2·已修】高频功能词：覆盖一半应得 0.5（不是 Jaccard 的 12 分母稀释值）', () => {
+    const userWords = Array.from({ length: 12 }, (_, i) => ({ word: `w${i}`, pos: 'x', freq: 1 }));
+    const genWords = Array.from({ length: 20 }, (_, i) => ({ word: `w${i < 6 ? i : i + 100}`, pos: 'x', freq: 1 }));
+    const user = { ...PLAIN_DNA, topFunctionalWords: userWords };
+    const gen = { ...PLAIN_DNA, topFunctionalWords: genWords };
+    const sim = computeStyleMatch(user, gen).dimensions.find(d => d.key === 'functionalWords')!.similarity;
+    expect(sim).toBeCloseTo(0.5, 5);
+  });
+
+  it('【缺陷2·已修】常用连接词：同样按覆盖率算，不被并集稀释', () => {
+    const userConn = Array.from({ length: 15 }, (_, i) => ({ word: `c${i}`, freq: 1 }));
+    const genConn = Array.from({ length: 15 }, (_, i) => ({ word: `c${i}`, freq: 1 }));
+    const user = { ...PLAIN_DNA, topConnectives: userConn };
+    const gen = { ...PLAIN_DNA, topConnectives: genConn };
+    const sim = computeStyleMatch(user, gen).dimensions.find(d => d.key === 'connectives')!.similarity;
+    expect(sim).toBe(1);
+  });
 });
 
 describe('rankCandidateScore（多采样候选排序）', () => {

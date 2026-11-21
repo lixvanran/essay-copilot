@@ -1,4 +1,4 @@
-# 作文副驾驶 · v0.7.0
+# 作文副驾驶 · v0.7.1
 
 > Not "write the best", but "write the most like you".
 
@@ -8,10 +8,64 @@ AI essay writing that mimics **YOUR** style — not generic AI style.
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![GitHub](https://img.shields.io/badge/GitHub-lixvanran%2Fessay--copilot-black.svg)](https://github.com/lixvanran/essay-copilot)
-[![Tests](https://img.shields.io/badge/tests-203_vitest+%2B20_e2e-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-209_vitest+%2B21_e2e-brightgreen.svg)]()
 [![Coverage](https://img.shields.io/badge/coverage-75%25-brightgreen.svg)]()
 
 **国区 OpenRouter 优化**：默认走国产模型（Kimi K2 / DeepSeek V3 / Qwen），国区账户也能用。
+
+---
+
+## v0.7.1：给核心指标做效度检验 —— 查出 2 个真 bug + 2 条能力边界
+
+v0.7.0 交付了风格相似度评分器，单元测试全绿、8 个变异注入全被抓住。
+但**从没在真实生成结果上检验过它** —— 这一版补上。
+
+**实验**：MiniMax-M3 真实生成 **60 篇**作文（5 套档案 × 10 篇 + 基线 10 篇，0 失败），
+复用**生产代码链路**（`buildSystemPrompt` / `extractStyleDNA` / `computeStyleMatch` / `scoreAITrace`）。
+完整报告：[`exp/style-discrimination/REPORT.md`](exp/style-discrimination/REPORT.md)
+
+### 🐛 查出并修掉 2 个真 bug
+
+| Bug | 实测症状 | 修法 |
+|---|---|---|
+| **语气温度用相对差** | `toneScore` 实际值域只有 ±0.1，却按相对差算 → 符号一翻就 `1 − 0.2/0.1 = −1` → **40 篇里 29 篇该项是 0%**，白送一个零分维度 | 改按**固定量程**归一化（值域 [−1,1]）→ 修后均值 91.0%，0% 的样本 0/40 |
+| **功能词用 Jaccard** | 档案 12 词 vs 作文 20 词，**全覆盖也只有 12/20 = 60%** → 实测只有 36-42% | 改用**覆盖率**（以档案为基准）→ 语义也更清楚 |
+
+两个 bug 都有测试 + 变异注入锁定（变异脚本从 8 个扩到 **10 个**）。
+
+### 📊 两条实测出来的能力边界
+
+| 档案 | 平均句长 | 对角线正向 | 约束有效性 |
+|---|---|---|---|
+| plain | 10.9 | **10/10** | **+13.4** |
+| **terse** | **7.1** | 7/10 | **+11.5** |
+| formal | **41.2** | 7/10 | +8.4 |
+| narrative | 19.0 | 5/10 | +1.9 |
+| literary | 19.1 | 3/10 | **−1.10** |
+
+1. **档案间距边界** —— 可测特征本来就少时，分数差异必然小
+   （literary 19.1 与 narrative 19.0 句长只差 0.1，**任何以句长为主的指标都分不开它们**）
+2. **生成能力边界** —— **长句书面型最难**：模型写不满 800 字，很难稳定维持 40 字以上平均句长
+
+⇒ 落成产品动作：新增 **formal（长句书面型）/ terse（极短句型）** 两套档案，
+把用户可选风格从句长 10.9–19.1 拉开到 **7.1–41.2**；UI 上如实说明边界
+（「这个分数能测出什么、测不出什么？」）。
+
+### ⚖️ 决定：**不**改用判别力加权
+
+试过用「档案间标准差」当权重（不是拍脑袋）：平均对角线优势 1.87 → 6.77 分、分数分布从
+69-91 窄带拉开到 31-94 —— **但符号检验 p 仍是 1.0000，没改变判对判错的比率**，
+而权重 76% 压在句长两项上，指标语义会退化成「句长匹配度」。
+⇒ 换来的只是绝对值变化，不是判断力；**保留等权**。
+
+### 🔧 附带修掉的工程问题
+
+- **`lib/llm.ts` 的 `max_tokens: 2000` 对「推理吃预算」的模型会静默作废** ——
+  实测 MiniMax-M3 用生产 system prompt 时 **9/9 全部 `finish_reason=length` + 正文 0 字**
+  但 HTTP 200、usage 正常。探针结论：`thinking:{type:'disabled'}` + `max_tokens ≥ 4500`
+  正常，且快 5 倍。（v0.7.0 的 fallback chain 无 MiniMax，暂不受影响）
+- 新增 4 个实验脚本 + npm scripts（`exp:style` / `exp:rescore` / `exp:weights` / `exp:probe-minimax`）
+- 变异注入自检 8 → 10 个变异
 
 ---
 
@@ -72,8 +126,8 @@ AI essay writing that mimics **YOUR** style — not generic AI style.
 
 ### 🧪 测试
 
-- 新增 **44 个 vitest**（含 style-match / essay-scoring / essay-result / sample-profiles 四个新文件）
-- **7 个新 Playwright E2E**（风格相似度 API 契约 + 冷启动路径）
+- 新增 **50 个 vitest**（含 style-match / essay-scoring / essay-result / sample-profiles 四个新文件）
+- **8 个新 Playwright E2E**（风格相似度 API 契约 + 冷启动路径）
 - **变异注入自检**（`npm run mutate:style-match`）：注入 7 个故意 bug，验证断言**真能抓住**；
   其中 2 个第一版漏网 → 补了精确用例后才抓住。脚本自带**探针**，区分「等价变异」与「真漏网」
 

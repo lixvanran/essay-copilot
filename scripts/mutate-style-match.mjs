@@ -20,9 +20,9 @@ const MUTATIONS = [
     to: 'return Math.max(0, 1 - Math.abs(a - b));',
   },
   {
-    name: 'M2 Jaccard 改成只算交集（分母取较小集合）',
-    from: 'return inter / (a.size + b.size - inter);',
-    to: 'return inter / Math.min(a.size, b.size);',
+    name: 'M2 覆盖率退回 Jaccard 分母（并集稀释 —— 功能词会从 100% 掉到 60%）',
+    from: 'return hit / base.size;',
+    to: 'return hit / (base.size + probe.size - hit);',
   },
   {
     name: 'M3 取消 skipped 判定（缺失数据静默当 0 参与平均）',
@@ -55,6 +55,17 @@ const MUTATIONS = [
     name: 'M8 strengths/weaknesses 不排除重叠项（维度不足 6 时重复报同一项）',
     from: "  const weaknesses = sorted\n    .filter(d => !topKeys.has(d.key))\n    .slice(-3)",
     to: "  const weaknesses = sorted\n    .slice(-3)",
+  },
+  {
+    name: 'M9 语气温度退回相对差（符号微小时归零 —— v0.7.0 实测三组全 0%）',
+    from: '? signedRangeSimilarity(userDNA.toneScore, genDNA.toneScore, 2)',
+    to: '? relSimilarity(userDNA.toneScore, genDNA.toneScore)',
+  },
+  {
+    name: 'M10 功能词退回 Jaccard（并集稀释 —— v0.7.0 实测只有 36-42%）',
+    from: 'coverage(userFuncWords, genFuncWords)',
+    to: 'jaccard(userFuncWords, genFuncWords)',
+    needsJaccard: true,
   },
 ];
 
@@ -137,7 +148,23 @@ for (const m of MUTATIONS) {
     failed.push(m.name + '（锚点未命中）');
     continue;
   }
-  writeFileSync(TARGET, original.replace(m.from, m.to), 'utf8');
+  let mutated = original.replace(m.from, m.to);
+  // 某些变异需要临时注入被移除的旧函数
+  if (m.needsJaccard) {
+    mutated = mutated.replace(
+      'function coverage(',
+      `function jaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 && b.size === 0) return 1;
+  if (a.size === 0 || b.size === 0) return 0;
+  let inter = 0;
+  for (const x of a) if (b.has(x)) inter++;
+  return inter / (a.size + b.size - inter);
+}
+
+function coverage(`
+    );
+  }
+  writeFileSync(TARGET, mutated, 'utf8');
   // 应用附加改动（部分变异需要多处同时改才构成真 bug）
   if (m.extra) {
     let src = readFileSync(TARGET, 'utf8');

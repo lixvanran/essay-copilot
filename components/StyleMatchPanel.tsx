@@ -146,6 +146,29 @@ export default function StyleMatchPanel({ match, stale, onRecalculate, recalcula
       <p className="mt-3 pt-3 border-t border-ink-100 dark:border-dark-border text-[11px] leading-relaxed text-ink-400 dark:text-dark-textSubtle">
         {match.disclaimer}
       </p>
+
+      {/* 能力边界说明 —— 不是免责声明，是实测结论
+          （exp/style-discrimination/REPORT.md：5 套档案 × 60 篇真实生成） */}
+      <details className="mt-2 group">
+        <summary className="text-[11px] text-ink-400 dark:text-dark-textSubtle cursor-pointer hover:text-ink-600 dark:hover:text-dark-textMuted transition">
+          这个分数能测出什么、测不出什么？
+        </summary>
+        <div className="mt-2 text-[11px] leading-relaxed text-ink-500 dark:text-dark-textMuted space-y-1">
+          <p>
+            它衡量的是<b>可量化的 HOW</b>：句式、节奏、标点、虚词习惯 —— 不看题材内容。
+          </p>
+          <p>
+            实测边界（60 篇真实生成）：
+            <b>短句、节奏鲜明的风格最容易被复现</b>（如「朴素直白型」「极短句型」）；
+            <b>长句书面型最难</b> —— 模型写不满 800 字很难稳定维持 40 字以上的平均句长。
+          </p>
+          <p>
+            如果你的几篇范文之间风格本来就接近（比如都是 18-20 字的抒情文），
+            分数之间的差异会不明显 —— 这不是打分出错，是<b>可测的特征本来就少</b>。
+            此时建议上传风格差异更明显的范文。
+          </p>
+        </div>
+      </details>
     </div>
   );
 }

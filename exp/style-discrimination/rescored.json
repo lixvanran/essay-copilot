@@ -1,0 +1,642 @@
+[
+  {
+    "id": "baseline-0",
+    "arm": "baseline",
+    "sourceProfile": null,
+    "sim": {
+      "narrative": 80,
+      "plain": 78,
+      "literary": 83
+    },
+    "toneSim": {
+      "narrative": 1,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 21
+  },
+  {
+    "id": "baseline-1",
+    "arm": "baseline",
+    "sourceProfile": null,
+    "sim": {
+      "narrative": 82,
+      "plain": 73,
+      "literary": 79
+    },
+    "toneSim": {
+      "narrative": 0.7,
+      "plain": 0.75,
+      "literary": 0.75
+    },
+    "aiScore": 16
+  },
+  {
+    "id": "baseline-2",
+    "arm": "baseline",
+    "sourceProfile": null,
+    "sim": {
+      "narrative": 84,
+      "plain": 77,
+      "literary": 83
+    },
+    "toneSim": {
+      "narrative": 1,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 13
+  },
+  {
+    "id": "narrative-0",
+    "arm": "constrained",
+    "sourceProfile": "narrative",
+    "sim": {
+      "narrative": 78,
+      "plain": 73,
+      "literary": 78
+    },
+    "toneSim": {
+      "narrative": 0.85,
+      "plain": 0.9,
+      "literary": 0.9
+    },
+    "aiScore": 23
+  },
+  {
+    "id": "narrative-1",
+    "arm": "constrained",
+    "sourceProfile": "narrative",
+    "sim": {
+      "narrative": 80,
+      "plain": 75,
+      "literary": 78
+    },
+    "toneSim": {
+      "narrative": 0.8,
+      "plain": 0.85,
+      "literary": 0.85
+    },
+    "aiScore": 14
+  },
+  {
+    "id": "narrative-2",
+    "arm": "constrained",
+    "sourceProfile": "narrative",
+    "sim": {
+      "narrative": 85,
+      "plain": 80,
+      "literary": 88
+    },
+    "toneSim": {
+      "narrative": 0.95,
+      "plain": 1,
+      "literary": 1
+    },
+    "aiScore": 27
+  },
+  {
+    "id": "plain-0",
+    "arm": "constrained",
+    "sourceProfile": "plain",
+    "sim": {
+      "narrative": 80,
+      "plain": 91,
+      "literary": 83
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 33
+  },
+  {
+    "id": "plain-1",
+    "arm": "constrained",
+    "sourceProfile": "plain",
+    "sim": {
+      "narrative": 83,
+      "plain": 91,
+      "literary": 79
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 16
+  },
+  {
+    "id": "plain-2",
+    "arm": "constrained",
+    "sourceProfile": "plain",
+    "sim": {
+      "narrative": 77,
+      "plain": 85,
+      "literary": 82
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 14
+  },
+  {
+    "id": "literary-0",
+    "arm": "constrained",
+    "sourceProfile": "literary",
+    "sim": {
+      "narrative": 83,
+      "plain": 82,
+      "literary": 82
+    },
+    "toneSim": {
+      "narrative": 0.95,
+      "plain": 1,
+      "literary": 1
+    },
+    "aiScore": 23
+  },
+  {
+    "id": "literary-1",
+    "arm": "constrained",
+    "sourceProfile": "literary",
+    "sim": {
+      "narrative": 84,
+      "plain": 79,
+      "literary": 78
+    },
+    "toneSim": {
+      "narrative": 0.95,
+      "plain": 1,
+      "literary": 1
+    },
+    "aiScore": 6
+  },
+  {
+    "id": "literary-2",
+    "arm": "constrained",
+    "sourceProfile": "literary",
+    "sim": {
+      "narrative": 85,
+      "plain": 86,
+      "literary": 84
+    },
+    "toneSim": {
+      "narrative": 0.95,
+      "plain": 1,
+      "literary": 1
+    },
+    "aiScore": 22
+  },
+  {
+    "id": "baseline-3",
+    "arm": "baseline",
+    "sourceProfile": null,
+    "sim": {
+      "narrative": 79,
+      "plain": 70,
+      "literary": 76
+    },
+    "toneSim": {
+      "narrative": 0.85,
+      "plain": 0.9,
+      "literary": 0.9
+    },
+    "aiScore": 22
+  },
+  {
+    "id": "baseline-4",
+    "arm": "baseline",
+    "sourceProfile": null,
+    "sim": {
+      "narrative": 80,
+      "plain": 72,
+      "literary": 81
+    },
+    "toneSim": {
+      "narrative": 0.85,
+      "plain": 0.9,
+      "literary": 0.9
+    },
+    "aiScore": 13
+  },
+  {
+    "id": "baseline-5",
+    "arm": "baseline",
+    "sourceProfile": null,
+    "sim": {
+      "narrative": 83,
+      "plain": 73,
+      "literary": 82
+    },
+    "toneSim": {
+      "narrative": 0.85,
+      "plain": 0.9,
+      "literary": 0.9
+    },
+    "aiScore": 23
+  },
+  {
+    "id": "baseline-6",
+    "arm": "baseline",
+    "sourceProfile": null,
+    "sim": {
+      "narrative": 82,
+      "plain": 74,
+      "literary": 79
+    },
+    "toneSim": {
+      "narrative": 0.85,
+      "plain": 0.9,
+      "literary": 0.9
+    },
+    "aiScore": 32
+  },
+  {
+    "id": "baseline-7",
+    "arm": "baseline",
+    "sourceProfile": null,
+    "sim": {
+      "narrative": 77,
+      "plain": 73,
+      "literary": 78
+    },
+    "toneSim": {
+      "narrative": 0.75,
+      "plain": 0.8,
+      "literary": 0.8
+    },
+    "aiScore": 23
+  },
+  {
+    "id": "baseline-8",
+    "arm": "baseline",
+    "sourceProfile": null,
+    "sim": {
+      "narrative": 78,
+      "plain": 76,
+      "literary": 80
+    },
+    "toneSim": {
+      "narrative": 0.75,
+      "plain": 0.8,
+      "literary": 0.8
+    },
+    "aiScore": 15
+  },
+  {
+    "id": "baseline-9",
+    "arm": "baseline",
+    "sourceProfile": null,
+    "sim": {
+      "narrative": 79,
+      "plain": 78,
+      "literary": 83
+    },
+    "toneSim": {
+      "narrative": 1,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 26
+  },
+  {
+    "id": "narrative-3",
+    "arm": "constrained",
+    "sourceProfile": "narrative",
+    "sim": {
+      "narrative": 81,
+      "plain": 75,
+      "literary": 78
+    },
+    "toneSim": {
+      "narrative": 0.8,
+      "plain": 0.85,
+      "literary": 0.85
+    },
+    "aiScore": 25
+  },
+  {
+    "id": "narrative-4",
+    "arm": "constrained",
+    "sourceProfile": "narrative",
+    "sim": {
+      "narrative": 82,
+      "plain": 79,
+      "literary": 78
+    },
+    "toneSim": {
+      "narrative": 0.85,
+      "plain": 0.9,
+      "literary": 0.9
+    },
+    "aiScore": 27
+  },
+  {
+    "id": "narrative-5",
+    "arm": "constrained",
+    "sourceProfile": "narrative",
+    "sim": {
+      "narrative": 85,
+      "plain": 77,
+      "literary": 79
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 13
+  },
+  {
+    "id": "narrative-6",
+    "arm": "constrained",
+    "sourceProfile": "narrative",
+    "sim": {
+      "narrative": 85,
+      "plain": 76,
+      "literary": 86
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 28
+  },
+  {
+    "id": "narrative-7",
+    "arm": "constrained",
+    "sourceProfile": "narrative",
+    "sim": {
+      "narrative": 82,
+      "plain": 83,
+      "literary": 80
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 23
+  },
+  {
+    "id": "narrative-8",
+    "arm": "constrained",
+    "sourceProfile": "narrative",
+    "sim": {
+      "narrative": 82,
+      "plain": 82,
+      "literary": 83
+    },
+    "toneSim": {
+      "narrative": 0.8,
+      "plain": 0.85,
+      "literary": 0.85
+    },
+    "aiScore": 11
+  },
+  {
+    "id": "narrative-9",
+    "arm": "constrained",
+    "sourceProfile": "narrative",
+    "sim": {
+      "narrative": 83,
+      "plain": 77,
+      "literary": 78
+    },
+    "toneSim": {
+      "narrative": 0.85,
+      "plain": 0.9,
+      "literary": 0.9
+    },
+    "aiScore": 19
+  },
+  {
+    "id": "plain-3",
+    "arm": "constrained",
+    "sourceProfile": "plain",
+    "sim": {
+      "narrative": 77,
+      "plain": 88,
+      "literary": 76
+    },
+    "toneSim": {
+      "narrative": 0.75,
+      "plain": 0.8,
+      "literary": 0.8
+    },
+    "aiScore": 28
+  },
+  {
+    "id": "plain-4",
+    "arm": "constrained",
+    "sourceProfile": "plain",
+    "sim": {
+      "narrative": 79,
+      "plain": 90,
+      "literary": 82
+    },
+    "toneSim": {
+      "narrative": 0.95,
+      "plain": 1,
+      "literary": 1
+    },
+    "aiScore": 15
+  },
+  {
+    "id": "plain-5",
+    "arm": "constrained",
+    "sourceProfile": "plain",
+    "sim": {
+      "narrative": 77,
+      "plain": 84,
+      "literary": 78
+    },
+    "toneSim": {
+      "narrative": 0.95,
+      "plain": 1,
+      "literary": 1
+    },
+    "aiScore": 24
+  },
+  {
+    "id": "plain-6",
+    "arm": "constrained",
+    "sourceProfile": "plain",
+    "sim": {
+      "narrative": 80,
+      "plain": 89,
+      "literary": 78
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 24
+  },
+  {
+    "id": "plain-7",
+    "arm": "constrained",
+    "sourceProfile": "plain",
+    "sim": {
+      "narrative": 79,
+      "plain": 89,
+      "literary": 81
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 17
+  },
+  {
+    "id": "plain-8",
+    "arm": "constrained",
+    "sourceProfile": "plain",
+    "sim": {
+      "narrative": 81,
+      "plain": 84,
+      "literary": 75
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 22
+  },
+  {
+    "id": "plain-9",
+    "arm": "constrained",
+    "sourceProfile": "plain",
+    "sim": {
+      "narrative": 80,
+      "plain": 87,
+      "literary": 83
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 16
+  },
+  {
+    "id": "literary-3",
+    "arm": "constrained",
+    "sourceProfile": "literary",
+    "sim": {
+      "narrative": 80,
+      "plain": 79,
+      "literary": 77
+    },
+    "toneSim": {
+      "narrative": 0.95,
+      "plain": 1,
+      "literary": 1
+    },
+    "aiScore": 13
+  },
+  {
+    "id": "literary-4",
+    "arm": "constrained",
+    "sourceProfile": "literary",
+    "sim": {
+      "narrative": 84,
+      "plain": 83,
+      "literary": 86
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 13
+  },
+  {
+    "id": "literary-5",
+    "arm": "constrained",
+    "sourceProfile": "literary",
+    "sim": {
+      "narrative": 86,
+      "plain": 81,
+      "literary": 82
+    },
+    "toneSim": {
+      "narrative": 0.95,
+      "plain": 1,
+      "literary": 1
+    },
+    "aiScore": 9
+  },
+  {
+    "id": "literary-6",
+    "arm": "constrained",
+    "sourceProfile": "literary",
+    "sim": {
+      "narrative": 82,
+      "plain": 75,
+      "literary": 80
+    },
+    "toneSim": {
+      "narrative": 0.85,
+      "plain": 0.9,
+      "literary": 0.9
+    },
+    "aiScore": 12
+  },
+  {
+    "id": "literary-7",
+    "arm": "constrained",
+    "sourceProfile": "literary",
+    "sim": {
+      "narrative": 80,
+      "plain": 80,
+      "literary": 78
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 24
+  },
+  {
+    "id": "literary-8",
+    "arm": "constrained",
+    "sourceProfile": "literary",
+    "sim": {
+      "narrative": 84,
+      "plain": 82,
+      "literary": 90
+    },
+    "toneSim": {
+      "narrative": 0.95,
+      "plain": 1,
+      "literary": 1
+    },
+    "aiScore": 10
+  },
+  {
+    "id": "literary-9",
+    "arm": "constrained",
+    "sourceProfile": "literary",
+    "sim": {
+      "narrative": 80,
+      "plain": 79,
+      "literary": 81
+    },
+    "toneSim": {
+      "narrative": 0.9,
+      "plain": 0.95,
+      "literary": 0.95
+    },
+    "aiScore": 11
+  }
+]

@@ -81,14 +81,37 @@ function boundedSimilarity(a: number, b: number): number {
 }
 
 /**
- * 集合相似度：Jaccard（交集 / 并集）
+ * 有符号量程的有界相似度（值域 [min, max]）
+ *
+ * v0.7.0 真实数据实验发现的问题：toneScore 用相对差算 →
+ *   档案 -0.1 vs 生成 +0.1：max=0.1，|a-b|=0.2 → 1-2 = -1 → clamp 到 0
+ *   真实生成的三组里「语气温度」相似度**全是 0%** —— 白送一个零分维度。
+ * 原因：toneScore 实际值域只有 -0.1~0.1，但相对差假设量级可比。
+ *
+ * 修法：按**固定量程**归一化（toneScore 的量程是 [-1, 1]，跨度 2）
+ *   -0.1 vs +0.1 → 1 - 0.2/2 = 0.9（合理）
+ *   -1   vs +1   → 1 - 2/2   = 0 （合理）
  */
-function jaccard(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 && b.size === 0) return 1;
-  if (a.size === 0 || b.size === 0) return 0;
-  let inter = 0;
-  for (const x of a) if (b.has(x)) inter++;
-  return inter / (a.size + b.size - inter);
+function signedRangeSimilarity(a: number, b: number, range: number): number {
+  return Math.max(0, 1 - Math.abs(a - b) / range);
+}
+
+/**
+ * 覆盖率：|基准 ∩ 被测| / |基准|
+ *
+ * v0.7.0 真实数据实验发现的问题：功能词/连接词用 Jaccard（交集/并集）
+ *   但档案 12 词 vs 作文 20 词 → 档案特征词**全覆盖**也只有 12/20 = 60%
+ *   真实生成里「高频功能词」只有 36-42%。
+ *
+ * 修法：以**档案为基准**算覆盖率 —— 语义更清楚：
+ *   「你的风格特征词，有多少被生成作文复现了」
+ */
+function coverage(base: Set<string>, probe: Set<string>): number {
+  if (base.size === 0) return 1; // 基准为空 → 无从违反
+  if (probe.size === 0) return 0;
+  let hit = 0;
+  for (const x of base) if (probe.has(x)) hit++;
+  return hit / base.size;
 }
 
 /**
@@ -288,7 +311,7 @@ export function computeStyleMatch(userDNA: StyleDNA, genDNA: StyleDNA): StyleMat
     'tone', '语气温度',
     userDNA.toneScore, genDNA.toneScore, '级',
     userDNA.toneScore !== undefined && genDNA.toneScore !== undefined
-      ? relSimilarity(userDNA.toneScore, genDNA.toneScore)
+      ? signedRangeSimilarity(userDNA.toneScore, genDNA.toneScore, 2)  // 值域 [-1,1]
       : undefined,
     ''
   ));
@@ -308,7 +331,7 @@ export function computeStyleMatch(userDNA: StyleDNA, genDNA: StyleDNA): StyleMat
   const gFunc = genDNA.topFunctionalWords;
   const userFuncWords = new Set((uFunc ?? []).slice(0, 20).map(w => w.word));
   const genFuncWords = new Set((gFunc ?? []).slice(0, 20).map(w => w.word));
-  const funcSim: MaybeNum = (uFunc && gFunc) ? jaccard(userFuncWords, genFuncWords) : undefined;
+  const funcSim: MaybeNum = (uFunc && gFunc) ? coverage(userFuncWords, genFuncWords) : undefined;
   dimensions.push(dim(
     'functionalWords', '高频功能词',
     uFunc ? userFuncWords.size : undefined,
@@ -323,7 +346,7 @@ export function computeStyleMatch(userDNA: StyleDNA, genDNA: StyleDNA): StyleMat
   const gConn = genDNA.topConnectives;
   const userConn = new Set((uConn ?? []).slice(0, 15).map(c => c.word));
   const genConn = new Set((gConn ?? []).slice(0, 15).map(c => c.word));
-  const connSim: MaybeNum = (uConn && gConn) ? jaccard(userConn, genConn) : undefined;
+  const connSim: MaybeNum = (uConn && gConn) ? coverage(userConn, genConn) : undefined;
   dimensions.push(dim(
     'connectives', '常用连接词',
     uConn ? userConn.size : undefined,

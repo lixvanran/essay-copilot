@@ -189,4 +189,38 @@ test.describe('v0.7.0 风格相似度 UI', () => {
 
     await expect(page.locator('text=文风匹配')).toHaveCount(0);
   });
+  test('面板如实说明指标的能测/不能测（能力边界）', async ({ page }) => {
+    await page.route('**/api/generate', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          result: {
+            essay: MOCK_ESSAY,
+            model: 'moonshotai/kimi-k2',
+            durationMs: 1200,
+            aiScore: {
+              total: 18, level: 'human-like',
+              signals: { aiWordRatio: 0, aiWordHits: [], sentenceStartRepeat: 0.1, vocabRichness: 0.5, structurePredictability: 0.4, avgSentenceLen: 18, styleConsistency: 0.86 },
+              flaggedSentences: []
+            },
+            styleMatch: MOCK_STYLE_MATCH
+          },
+          alternatives: []
+        })
+      });
+    });
+
+    await page.goto('/');
+    await page.locator('button:has-text("朴素直白型")').first().click();
+    await page.locator('input[type="text"]').first().fill('窗边');
+    await page.locator('button:has-text("三模型对比")').first().click();
+    await expect(page.getByText('部分像你')).toBeVisible({ timeout: 15000 });
+
+    // v0.7.1：实测出的能力边界必须如实呈现，不能让用户误以为分数是万能的
+    const details = page.locator('summary:has-text("这个分数能测出什么、测不出什么")');
+    await expect(details).toBeVisible();
+    await details.click();
+    await expect(page.locator('text=长句书面型最难')).toBeVisible();
+  });
 });
