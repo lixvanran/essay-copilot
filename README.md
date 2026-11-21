@@ -354,6 +354,11 @@ npm run gen:samples
 
 # 校验 fallback chain 里的模型 ID 是否还在 OpenRouter 上
 OPENROUTER_API_KEY=sk-or-v1-xxx node scripts/check-models.mjs
+
+# 推送到 GitHub（凭据走 askpass，不进 URL / 命令行 / 日志）
+# 先在 https://github.com/settings/tokens 建 PAT（scope: repo），
+# 再 export GITHUB_TOKEN_LIXVANRAN=<token>，然后：
+./scripts/push-release.sh
 ```
 
 > **为什么要变异自检**：「测试全绿」可能只是因为断言写得刚好和实现一致。
