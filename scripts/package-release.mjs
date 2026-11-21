@@ -137,13 +137,45 @@ if (dirty) {
 }
 
 rmSync(ZIP_PATH, { force: true });
-sh(`git archive --format=zip --prefix="essay-copilot-v${version}/" -o "${ZIP_PATH}" HEAD`);
-
+// 用 Python 的 zipfile 而不是 shell 的 `zip`：
+//   1. shell `zip` 在 POSIX locale 下会把中文文件名写成非 UTF-8 形式
+//      （实测 zip 本身带 UTF-8 flag 没错，但 `unzip`/部分工具会解成 #U505c…）
+//   2. zipfile 明确设置 UTF-8 flag（bit 11），Windows 资源管理器 / 7-Zip /
+//      macOS 归档实用工具 都能正确显示中文名
+// 文件清单来自 git ls-files（只打包跟踪文件），并已按 EXCLUDE 过滤
+const pyScript = `
+import zipfile, sys, os
+out = sys.argv[1]
+prefix = sys.argv[2]
+listfile = sys.argv[3]
+with open(listfile, 'r', encoding='utf-8') as f:
+    files = [ln.strip() for ln in f if ln.strip()]
+with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for name in files:
+        if os.path.isfile(name):
+            z.write(name, arcname=prefix + '/' + name)
+print(len(files))
+`;
+const pyPath = join(OUT_DIR, `.packzip-v${version}.py`);
+writeFileSync(pyPath, pyScript, 'utf8');
+const packedCount = sh(`python3 "${pyPath}" "${ZIP_PATH}" "essay-copilot-v${version}" "${fileListPath}"`).trim();
+rmSync(pyPath, { force: true });
 rmSync(fileListPath, { force: true });
 
 // 8. 核验
-const zipList = sh(`unzip -Z1 "${ZIP_PATH}"`).split('\n').filter(Boolean);
-const packed = zipList.filter(f => !f.endsWith('/')).length;
+// 用 Python 读 zip（正确处理中文名），不用 `unzip -Z1`（POSIX locale 下会解成 #U…）
+const listPy = `
+import zipfile, sys
+z = zipfile.ZipFile(sys.argv[1])
+for n in z.namelist():
+    if not n.endswith('/'):
+        print(n)
+`;
+const listPyPath = join(OUT_DIR, `.ziplist-${version}.py`);
+writeFileSync(listPyPath, listPy, 'utf8');
+const zipList = sh(`python3 "${listPyPath}" "${ZIP_PATH}"`).split('\n').filter(Boolean);
+rmSync(listPyPath, { force: true });
+const packed = zipList.length;
 
 console.log(`\n=== 结果 ===`);
 console.log(`包路径：${ZIP_PATH}`);
