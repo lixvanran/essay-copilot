@@ -8,7 +8,7 @@ AI essay writing that mimics **YOUR** style — not generic AI style.
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![GitHub](https://img.shields.io/badge/GitHub-lixvanran%2Fessay--copilot-black.svg)](https://github.com/lixvanran/essay-copilot)
-[![Tests](https://img.shields.io/badge/tests-200_vitest+%2B18_e2e-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-203_vitest+%2B20_e2e-brightgreen.svg)]()
 [![Coverage](https://img.shields.io/badge/coverage-75%25-brightgreen.svg)]()
 
 **国区 OpenRouter 优化**：默认走国产模型（Kimi K2 / DeepSeek V3 / Qwen），国区账户也能用。
@@ -72,8 +72,8 @@ AI essay writing that mimics **YOUR** style — not generic AI style.
 
 ### 🧪 测试
 
-- 新增 **41 个 vitest**（含 style-match / essay-scoring / essay-result / sample-profiles 四个新文件）
-- **5 个新 Playwright E2E**（风格相似度 API 契约 + 冷启动路径）
+- 新增 **44 个 vitest**（含 style-match / essay-scoring / essay-result / sample-profiles 四个新文件）
+- **7 个新 Playwright E2E**（风格相似度 API 契约 + 冷启动路径）
 - **变异注入自检**（`npm run mutate:style-match`）：注入 7 个故意 bug，验证断言**真能抓住**；
   其中 2 个第一版漏网 → 补了精确用例后才抓住。脚本自带**探针**，区分「等价变异」与「真漏网」
 
