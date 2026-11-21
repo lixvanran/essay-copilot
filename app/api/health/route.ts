@@ -58,7 +58,8 @@ export async function GET() {
 
   const result: HealthCheck = {
     status,
-    version: process.env.npm_package_version || 'unknown',
+    // v0.7.1：构建时注入的 APP_VERSION（standalone / Docker 下也可靠）
+    version: process.env.APP_VERSION || process.env.npm_package_version || 'unknown',
     uptime: Math.round((Date.now() - startTime) / 1000),
     checks
   };

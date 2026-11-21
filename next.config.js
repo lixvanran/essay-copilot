@@ -1,6 +1,7 @@
 const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true'
 });
+const pkg = require('./package.json');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -8,6 +9,14 @@ const nextConfig = {
   // v0.6.1：standalone 输出 —— Docker 镜像不需要把 400MB node_modules 塞进去
   // 产物：.next/standalone/ （含精简 node_modules）+ server.js
   output: 'standalone',
+
+  // v0.7.1：版本号在**构建时**注入
+  //   原先 health 检查读 process.env.npm_package_version —— 那只有通过
+  //   `npm run` 启动时才有值；standalone / Docker 里直接 `node server.js`
+  //   启动就变成 'unknown'，生产健康检查报不出版本。
+  env: {
+    APP_VERSION: pkg.version
+  },
   experimental: {
     // v0.6.1 修复：限制 server actions 的 origin（防 CSRF）
     // 生产环境通过 ALLOWED_ORIGIN 环境变量注入（逗号分隔）
