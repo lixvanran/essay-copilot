@@ -151,9 +151,21 @@ console.log(`git 跟踪文件：${before}`);
 console.log(`实际打包文件：${packed}`);
 console.log(`manifest：${manifestPath}`);
 
-if (packed !== files.length) {
-  console.error(`\n⚠️ 数量不一致（期望 ${files.length}，实际 ${packed}）—— 可能是目录条目干扰，稍后人工核对`);
+// 核验：zip 内容必须与 git ls-files 清单**完全一致**
+// 数量对不上就硬失败 —— git archive 会打包所有跟踪文件，
+// 而前面的 EXCLUDE 只作用于清单，两边不一致时不能放行
+const zipped = zipList
+  .filter(f => !f.endsWith('/'))
+  .map(f => f.replace(/^essay-copilot-v[^/]+\//, ''));
+const missing = files.filter(f => !zipped.includes(f));
+const extra = zipped.filter(f => !files.includes(f));
+if (missing.length || extra.length) {
+  console.error('\n✗ 包内容与清单不一致，拒绝交付：');
+  if (missing.length) console.error('  清单里有、包里没有：\n' + missing.slice(0, 10).map(f => '    - ' + f).join('\n'));
+  if (extra.length) console.error('  包里有、清单里没有（EXCLUDE 对 git archive 无效）：\n' + extra.slice(0, 10).map(f => '    - ' + f).join('\n'));
+  process.exit(1);
 }
+console.log(`✓ 包内容与清单逐条一致（${files.length} 个文件）`);
 
 // 9. 抽检：包里不能有 .env.local / node_modules
 const bad = zipList.filter(f => /\/(\.env\.local|node_modules|\.next)\//.test(f) || f.endsWith('.env.local'));
