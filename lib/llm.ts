@@ -159,7 +159,7 @@ export async function generateEssay(
       : [process.env.OPENROUTER_MODEL || DEFAULT_MODELS.best];
   }
 
-  const systemPrompt = buildSystemPrompt(opts.dna, opts.profile);
+  const systemPrompt = buildSystemPrompt(opts.dna, opts.profile, { strictStyle: opts.strictStyle });
   const userPrompt = buildUserPrompt(opts);
 
   const errors: string[] = [];

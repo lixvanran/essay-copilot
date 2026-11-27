@@ -42,6 +42,10 @@ jobs:
       - name: Test with coverage
         run: npm run test:coverage
 
+      - name: Toolchain safety tests
+        # 工具链测试单独跑（它们会启动子进程跑完整工具链，嵌在主测试里会嵌套）
+        run: npm run test:tooling
+
       - name: Mutation self-check (style-match)
         # 注入 7 个故意 bug，验证断言真能抓住 —— 没有这一步，
         # 「测试全绿」可能只是断言写得刚好和实现一致

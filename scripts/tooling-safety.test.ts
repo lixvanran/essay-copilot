@@ -67,23 +67,32 @@ describe('mutate-style-match.mjs 的源码回退保证', () => {
     expect(after).toBe(before);
 
     // 再用 git 交叉验证一次（独立于脚本自己的说法）
-    // ⚠️ 但**包内自包含**要求：解压到 /tmp 后也要能跑 ⇒ 解压目录不是 git 仓库，
-    //    此时跳过 git 交叉验证（内容比对仍然有效），不能让它把整包测试拖红。
-    const inGitRepo = (() => {
+    //
+    // ⚠️ 两个前提，缺一不可：
+    //   ① 必须在 git 仓库里 —— **包内自包含**要求：解压到 /tmp 后也要能跑
+    //      （解压目录不是 git 仓库，此时跳过 git 校验，内容比对仍然有效）
+    //   ② 该文件在运行前必须**无未提交改动** —— 否则 `git diff` 反映的是
+    //      我正在开发中的改动，不是变异脚本造成的（开发中跑测试就会假红）
+    const gitCheckable = (() => {
       try {
-        return execSync('git rev-parse --is-inside-work-tree', {
+        if (execSync('git rev-parse --is-inside-work-tree', {
           cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
-        }).trim() === 'true';
+        }).trim() !== 'true') return false;
+        const dirty = execSync('git status --porcelain -- lib/style-match.ts', {
+          cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+        return dirty === '';
       } catch { return false; }
     })();
 
-    if (inGitRepo) {
+    if (gitCheckable) {
       const gitDiff = execSync('git diff --exit-code -- lib/style-match.ts', {
         cwd: ROOT, encoding: 'utf8',
       });
       expect(gitDiff).toBe('');
     } else {
-      // 非 git 环境（解压包）—— 确认变异脚本没有在源码目录留下临时副本
+      // 跳过 git 交叉验证（非 git 环境，或该文件本身有未提交改动）
+      // —— 确认变异脚本没有在源码目录留下临时副本
       const leftovers = [
         join(ROOT, 'lib', 'style-match.mutate-tmp.ts'),
         join(ROOT, 'lib', 'style-match.mutate-tmp.check.ts'),

@@ -51,6 +51,8 @@ export default function GenerateStep({ data, onGenerated, onSwitchToOutline, onB
   const { dna, profile, samples } = data;
   const [topic, setTopic] = useState('');
   const [requirements, setRequirements] = useState('');
+  // v0.8.0：严格模仿模式（默认关闭 —— 实测开启会推高 AI 味分）
+  const [strictStyle, setStrictStyle] = useState(false);
   const [showMaterials, setShowMaterials] = useState(false);
   const [showFavorites, setShowFavorites] = useState(false);
 
@@ -102,6 +104,7 @@ export default function GenerateStep({ data, onGenerated, onSwitchToOutline, onB
               dna, profile,
               topic: topic.trim(),
               requirements: requirements.trim() || undefined,
+              strictStyle,
               model: m,
               multiSample: false
             })
@@ -146,6 +149,7 @@ export default function GenerateStep({ data, onGenerated, onSwitchToOutline, onB
             dna, profile,
             topic: topic.trim(),
             requirements: requirements.trim() || undefined,
+            strictStyle,
             model: model || undefined,
             multiSample: mode === 'multi',
             attempts: mode === 'multi' ? 3 : 1
@@ -295,6 +299,26 @@ export default function GenerateStep({ data, onGenerated, onSwitchToOutline, onB
             placeholder="比如：要写记叙文、要有具体细节、800 字左右..."
             className="w-full px-4 py-2.5 border border-ink-200 dark:border-dark-borderLight dark:bg-dark-surfaceHover rounded-lg text-sm focus:outline-none focus:border-ink-800 dark:focus:border-dark-text h-20 resize-none"
           />
+
+          {/* v0.8.0：严格模仿模式 —— 默认关闭，且必须告知代价 */}
+          <label className="mt-3 flex items-start gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={strictStyle}
+              onChange={e => setStrictStyle(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-ink-800 dark:accent-dark-text shrink-0"
+            />
+            <span className="text-xs text-ink-600 dark:text-dark-textMuted leading-relaxed">
+              <span className="font-medium text-ink-800 dark:text-dark-text">严格模仿我的句式</span>
+              <span className="block mt-0.5">
+                把你的句长、段长、比喻密度变成硬指标压给模型。
+              </span>
+              <span className="block mt-0.5 text-amber-700 dark:text-amber-400">
+                ⚠️ 实测：开启后「更像你」，但 AI 味分会上升（长句风格尤其明显，+12 分）。
+                默认关闭 —— 你的首要诉求通常是「别被判定成 AI」。
+              </span>
+            </span>
+          </label>
         </div>
 
         {showMaterials && (

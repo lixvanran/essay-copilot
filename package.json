@@ -1,6 +1,6 @@
 {
   "name": "zuowen-copilot",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -26,7 +26,8 @@
     "exp:rescore": "tsx scripts/rescore-style-discrimination.ts",
     "exp:weights": "tsx scripts/compare-weighting.ts",
     "exp:probe-minimax": "tsx scripts/probe-minimax-params.ts",
-    "verify:full": "npm run verify && npm run mutate:style-match"
+    "verify:full": "npm run verify && npm run test:tooling && npm run mutate:style-match",
+    "test:tooling": "vitest run --config vitest.tooling.config.ts"
   },
   "dependencies": {
     "docx": "^9.7.1",

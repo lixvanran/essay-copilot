@@ -12,6 +12,7 @@
  */
 
 import { logger } from './logger';
+import { parseJsonLenient } from './llm-json';
 
 const OPENROUTER_BASE = 'https://openrouter.ai/api/v1';
 
@@ -29,7 +30,7 @@ export type StyleProfile = {
   summary: string;                // 2-3 句话总结（要能让人一眼模仿）
 };
 
-const EXTRACTION_PROMPT = `你是一位资深的中文写作老师，擅长"一眼看出"一个学生的语言习惯。
+export const EXTRACTION_PROMPT = `你是一位资深的中文写作老师，擅长"一眼看出"一个学生的语言习惯。
 
 请仔细阅读以下学生的作文，提取出这位学生的"语言习惯画像"——**只关注表达习惯，不关注主题词**。
 
@@ -94,6 +95,15 @@ export async function extractStyleProfile(
   options: {
     model?: string;
     useCache?: boolean;
+    /** 自定义 API 根地址（默认 OpenRouter）。
+     *  v0.7.2：现实约束 —— OpenRouter 账户可能额度耗尽，
+     *  用户需要能切到别的 provider（如 MiniMax）。 */
+    baseUrl?: string;
+    /** 关闭推理（MiniMax-M3 等强制推理的 provider 必须开，否则推理吃光
+     *  max_tokens → 正文 0 字而 HTTP 200）。
+     *  ★ 2026-11-27 实测：默认推理模式下 5/5 全部「正文空 + 全是 think」；
+     *    加上 thinking:{type:'disabled'} 后正常。 */
+    disableThinking?: boolean;
   } = {}
 ): Promise<StyleProfile> {
   if (samples.length === 0) {
@@ -113,7 +123,8 @@ export async function extractStyleProfile(
   const prompt = EXTRACTION_PROMPT.replace('{ESSAYS}', truncated);
 
   const start = Date.now();
-  const response = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
+  const baseUrl = (options.baseUrl || OPENROUTER_BASE).replace(/\/$/, '');
+  const response = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${apiKey}`,
@@ -125,9 +136,11 @@ export async function extractStyleProfile(
       model,
       messages: [{ role: 'user', content: prompt }],
       temperature: 0.3,   // 低温度，要稳定的 JSON 输出
-      max_tokens: 1500,
+      // v0.7.2：1500 在强制推理的模型上会被推理吃光 → 正文 0 字
+      max_tokens: 4500,
       top_p: 0.9,
-      response_format: { type: 'json_object' }  // 强制 JSON 输出
+      response_format: { type: 'json_object' },  // 强制 JSON 输出
+      ...(options.disableThinking ? { thinking: { type: 'disabled' } } : {})
     })
   });
 
@@ -137,25 +150,34 @@ export async function extractStyleProfile(
   }
 
   const data: any = await response.json();
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error('Empty response from LLM');
+  const rawContent: string = data.choices?.[0]?.message?.content ?? '';
+  if (!rawContent || !rawContent.trim()) {
+    // ★ v0.7.2：空正文是**可诊断**的失败，不是"解析失败"
+    //   典型成因：推理 token 吃光 max_tokens（finish_reason=length）
+    //   → 必须如实说出来，别让人以为是模型坏了
+    const fr = data?.choices?.[0]?.finish_reason;
+    throw new Error(
+      `LLM 返回空正文（finish_reason=${fr}）。` +
+      (fr === 'length'
+        ? '通常是推理 token 吃光了 max_tokens —— 请调大 max_tokens 或关闭推理（disableThinking）。'
+        : '请检查模型是否可用。')
+    );
   }
 
-  // 解析 JSON（response_format 应该保证是 JSON，但稳妥起见再 try 一次）
-  let profile: StyleProfile;
-  try {
-    profile = JSON.parse(content);
-  } catch {
-    // 提取 JSON 块
-    const match = content.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error('Failed to parse JSON: ' + content.slice(0, 200));
-    profile = JSON.parse(match[0]);
+  // ★ v0.7.2：宽容解析（2026-11-27 实测踩到）
+  //   MiniMax-M3 等 provider 会把 <think>…</think> 思考链混进 content
+  //   → 直接 JSON.parse 100% 失败（实测 5/5 全挂）
+  //   → 另有一层：JSON 后面跟着多余解释文字
+  //   处置：**三层解析**（剥 think → 括号配对扫描 → 直接 parse），
+  //        **原始返回落盘**（只修结构，不补造数据）
+  const profile = parseJsonLenient(rawContent, 'style-extractor');
+  if (!profile) {
+    throw new Error('Failed to parse JSON: ' + rawContent.slice(0, 200));
   }
 
   // 简单验证
   if (!profile.perspective || !profile.summary) {
-    throw new Error('Incomplete profile from LLM: ' + content.slice(0, 200));
+    throw new Error('Incomplete profile from LLM: ' + rawContent.slice(0, 200));
   }
 
   // 缓存

@@ -1,4 +1,4 @@
-# 作文副驾驶 · v0.7.1
+# 作文副驾驶 · v0.8.0
 
 > Not "write the best", but "write the most like you".
 
@@ -8,10 +8,67 @@ AI essay writing that mimics **YOUR** style — not generic AI style.
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![GitHub](https://img.shields.io/badge/GitHub-lixvanran%2Fessay--copilot-black.svg)](https://github.com/lixvanran/essay-copilot)
-[![Tests](https://img.shields.io/badge/tests-209_vitest+%2B21_e2e-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-257_vitest+%2B21_e2e-brightgreen.svg)]()
 [![Coverage](https://img.shields.io/badge/coverage-75%25-brightgreen.svg)]()
 
 **国区 OpenRouter 优化**：默认走国产模型（Kimi K2 / DeepSeek V3 / Qwen），国区账户也能用。
+
+---
+
+## v0.8.0：指标效度的第二层 —— 查出统计 bug + 生成侧的真实突破
+
+v0.7.1 证明风格相似度在跨风格区分上**不可分辨**。这一版问：那个天花板是**指标**的，还是**生成侧**的？
+
+完整报告：[`exp/REPORT-2026-11-27.md`](exp/REPORT-2026-11-27.md)
+
+### 🐛 先修一个贯穿两轮的统计 bug
+
+v0.7.1 报告里所有 p 值都是 `1.0000` —— **包括「10/10 全对」这种本该极显著的结果**。
+根因：二项分布的实现**漏了组合数 C(n,i)** ⇒ 所有 pmf 被算成同一个值 ⇒ p 恒为 1.0。
+
+| | 旧（错） | 新（正确） |
+|---|---|---|
+| 10/10 | 1.0000 | **0.001953**（显著） |
+| 32/50 | 1.0000 | **0.064909** |
+| 40/60 | 1.0000 | **0.013489**（显著） |
+
+- **v0.7.1 报告的 p 值已全部修正**（总体结论方向不变，但 **plain 组升级为统计显著 p=0.001953**）
+- 新增 `lib/stats.ts`：统计函数**独立成模块** + 24 个测试，**期望值来自独立参考实现**（不是从被测代码反推）
+
+### 🎯 生成侧的真实突破
+
+把风格约束从「描述」变成**可执行的量化硬指标**（句长区间/段长/比喻上限/对话上限，数字全部从 DNA 算）：
+
+| formal（长句书面型，v0.7.1 里最差的一组） | 对角线优势 | 对角线正向 | AI 味 |
+|---|---|---|---|
+| V0 当前生产 prompt | +0.30 | 7/10 | 26.3 |
+| **V2 +量化指令+few-shot 强化** | **+5.00** | **10/10（p=0.001953 显著）** | **38.9** |
+
+### ⚖️ 但代价是目标冲突 —— 所以默认关闭
+
+| | Δ更像 | ΔAI 味 | 判定 |
+|---|---|---|---|
+| plain | +13.60 | +6.7 | ⚠️ 对立 |
+| formal | +3.00 | **+19.7** | ⚠️ 对立 |
+
+**「像用户」与「不像 AI」在长句书面型上是对立的** —— 用户的首要诉求是「别被判定成 AI」。
+⇒ 量化指令做成**用户可选开关**（生成页「严格模仿我的句式」），**默认关闭**，开启时直接告知代价。
+
+### 🔧 顺带修掉的 2 个生产 bug
+
+| Bug | 影响 |
+|---|---|
+| **MiniMax 端点下风格画像提取 100% 失败** | `style-extractor.ts` 直接 `JSON.parse(content)`，而 MiniMax 会把 `<think>` 思考链混进 content ⇒ 5/5 全挂（根因：没带 `thinking:{type:'disabled'}`，推理吃光 `max_tokens` ⇒ 正文 0 字） |
+| **同族问题在 3 个 API 路由里也存在** | `generate-topic` / `outline` / `predict-score` 都是「直接 parse + 贪婪正则 fallback」，同样不剥 think ⇒ 统一换成共享的宽容解析器 |
+
+> **审计盲点**：v0.7.0 的工程审计查了 8 个路由的注入防护 / 限流 / 日志，
+> 却**没查「LLM 返回格式不可靠」这一面** —— 而这恰恰是 provider 切换时最先炸的地方。
+> ⇒ 新增 `lib/llm-json.ts`（三层宽容解析：剥 think → 括号配对扫描 → 直接 parse；原始返回落盘；**只修结构不补造**）
+
+### 🧪 测试
+
+- **257 vitest**（原 214）+ **5 工具链测试**（独立配置，避免嵌套 vitest）
+- 新增：`lib/stats.test.ts`（24）、`lib/llm-json.test.ts`（15）、`lib/strict-style.test.ts`（9）
 
 ---
 

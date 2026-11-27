@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, RATE_LIMITS, getClientIP, rateLimitHeaders } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
+import { parseJsonLenient } from '@/lib/llm-json';
 
 const OPENROUTER_BASE = 'https://openrouter.ai/api/v1';
 
@@ -136,14 +137,12 @@ export async function POST(req: NextRequest) {
     const content = data.choices?.[0]?.message?.content;
     if (!content) throw new Error('Empty response');
 
-    let prediction: any;
-    try {
-      prediction = JSON.parse(content);
-    } catch {
-      const m = content.match(/\{[\s\S]*\}/);
-      if (!m) throw new Error('Failed to parse JSON');
-      prediction = JSON.parse(m[0]);
-    }
+    // ★ v0.7.2：改用共享的宽容解析器
+    //   原实现的问题：① 没剥离 <think>（某些 provider 会把思考链混进 content
+    //   → 100% 解析失败）② fallback 的贪婪正则 /\{[\s\S]*\}/ 会匹配到最后一个
+    //   花括号 → JSON 后跟多余文字时依然失败
+    const prediction = parseJsonLenient(content, 'predict-score');
+    if (!prediction) throw new Error('Failed to parse JSON');
 
     logger.info('predict-score success', {
       model: data.model || 'moonshotai/kimi-k2',

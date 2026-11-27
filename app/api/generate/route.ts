@@ -85,6 +85,7 @@ export async function POST(req: NextRequest) {
       // 档位边界取自 ai-detector 的 level 分类（<25/<45/<65），不是另拍一套。
       const { best, all } = await generateBestEssay({
         dna, profile, topic, requirements, targetLength, model, apiKey,
+        strictStyle: body.strictStyle === true,
         attempts: body.attempts || 3,
         scorer: (essay) => {
           const { aiScore, styleMatch } = scoreEssayAgainstDNA(essay, dna);
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest) {
         alternatives: allScores
       });
     } else {
-      const result = await generateEssay({ dna, profile, topic, requirements, targetLength, model, apiKey });
+      const result = await generateEssay({ dna, profile, topic, requirements, targetLength, model, apiKey, strictStyle: body.strictStyle === true });
       const { aiScore, styleMatch } = scoreEssayAgainstDNA(result.essay, dna);
       logger.info('generate success', {
         model: result.model,
