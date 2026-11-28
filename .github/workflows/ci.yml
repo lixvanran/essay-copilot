@@ -69,7 +69,12 @@ jobs:
       - name: E2E tests
         run: npm run test:e2e
         env:
-          OPENROUTER_API_KEY: sk-or-v1-ci-placeholder-key
+          # ★ 这里刻意**不用** `placeholder` 字样：
+          #   /api/health 会把含 "placeholder" 的 key 判为 'fail' ⇒ 503
+          #   （这是**有意的设计**：没配 key ⇒ 核心功能不可用 ⇒ 监控要能报警）
+          #   而 E2E 断言 health 返回 200/ok ⇒ CI 必须用一个「不被判为占位符」的假 key。
+          #   E2E 里所有调 LLM 的路径都是 mock 的，这个 key 只用于通过 health 检查。
+          OPENROUTER_API_KEY: sk-or-v1-ci-testkey00000000000000000000000000000000
 
       - name: Check model IDs are still valid
         run: node scripts/check-models.mjs

@@ -7,6 +7,9 @@ node_modules
 out
 dist
 
+# 构建缓存
+tsconfig.tsbuildinfo
+
 # 覆盖率报告（测试产物，不应进版本控制）
 coverage/
 
