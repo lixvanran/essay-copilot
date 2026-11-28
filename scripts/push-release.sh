@@ -129,11 +129,14 @@ fi
 echo "✓ 远端 main 已确认更新"
 
 echo "=== 远端 tags ==="
+# ⚠️ 之前这里用 f-string 拼转义引号 → Python 语法错误 → **推送成功了却返回失败码**
+#    （会让人以为没推上去而重试）—— 改用简单格式化，不用 f-string 转义。
 curl -s --max-time 20 -H "Authorization: Bearer ${GITHUB_TOKEN_LIXVANRAN}" \
   "https://api.github.com/repos/lixvanran/essay-copilot/tags" \
   | python3 -c '
-import json,sys
-for t in json.load(sys.stdin): print(f"  {t[chr(39)+chr(39)] if False else t[\"name\"]}  {t[\"commit\"][\"sha\"][:10]}")
+import json, sys
+for t in json.load(sys.stdin):
+    print("  " + t["name"] + "  " + t["commit"]["sha"][:10])
 '
 
 echo "✓ 推送完成"
