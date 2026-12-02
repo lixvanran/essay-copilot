@@ -62,6 +62,9 @@ export function extractJsonObject(s: string): string | null {
 const RAW_DIR = join(process.cwd(), 'exp', 'llm-raw');
 
 export function dumpRaw(label: string, raw: string): void {
+  // ★ 测试环境下**不落盘** —— 否则每次跑单元测试都会在仓库里产生垃圾文件
+  //   （实测踩到：llm-json.test.ts 的两个用例各落一份，跑一次多两个文件）
+  if (process.env.VITEST || process.env.NODE_ENV === 'test') return;
   try {
     if (!existsSync(RAW_DIR)) mkdirSync(RAW_DIR, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');

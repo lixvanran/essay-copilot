@@ -6,6 +6,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import { parseJsonLenient, extractJsonObject, stripThink } from './llm-json';
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 describe('stripThink', () => {
   it('剥离完整 think 块', () => {
@@ -73,6 +75,16 @@ describe('parseJsonLenient', () => {
     expect(parseJsonLenient(null as any)).toBeNull();
     expect(parseJsonLenient(undefined as any)).toBeNull();
     expect(parseJsonLenient(123 as any)).toBeNull();
+  });
+
+  it('★ 测试环境下不落盘（否则每次跑单测都在仓库里产生垃圾文件）', () => {
+    // 实测踩到：llm-json.test.ts 的两个失败用例各落一份，跑一次多两个文件
+    const dir = join(process.cwd(), 'exp', 'llm-raw');
+    const existed = existsSync(dir) ? readdirSync(dir).length : 0;
+    parseJsonLenient('completely not json', 'test-dump');
+    parseJsonLenient('{"a":1', 'test-dump');
+    const now = existsSync(dir) ? readdirSync(dir).length : 0;
+    expect(now).toBe(existed);
   });
 
   it('不会把缺字段的对象补成完整结构', () => {

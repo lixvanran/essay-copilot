@@ -25,5 +25,8 @@ playwright/.cache/
 lib/*.mutate-tmp.*
 vitest.mutate-tmp.config.ts
 
+# LLM 原始返回落盘（调试用，自动生成）
+exp/llm-raw/
+
 # 实验产物（体积大、可由脚本重生成）
 exp/**/*.tar
