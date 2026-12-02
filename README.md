@@ -8,7 +8,7 @@ AI essay writing that mimics **YOUR** style — not generic AI style.
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![GitHub](https://img.shields.io/badge/GitHub-lixvanran%2Fessay--copilot-black.svg)](https://github.com/lixvanran/essay-copilot)
-[![Tests](https://img.shields.io/badge/tests-257_vitest+%2B21_e2e-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-258_vitest+%2B21_e2e-brightgreen.svg)]()
 [![Coverage](https://img.shields.io/badge/coverage-75%25-brightgreen.svg)]()
 
 **国区 OpenRouter 优化**：默认走国产模型（Kimi K2 / DeepSeek V3 / Qwen），国区账户也能用。
