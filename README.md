@@ -275,6 +275,8 @@ POST /api/set-key           Key 管理
 
 ---
 
+> **给 AI agent / 协作者**：项目的工作契约、硬约束、已知限制与踩坑记录在 [`AGENTS.md`](AGENTS.md) —— 接手前请先读它。
+
 ## 一键启动（Windows）
 
 **双击 `启动.vbs`** —— 一个文件搞定。
